@@ -72,6 +72,7 @@ function numbers(p){
  return {f,g,diameter,volume};
 }
 function coat(p,fallback=steel){
+ if(p.color)return {color:p.color,metal:.4,rough:.42};
  const id=String(p?.name??"").match(/(?:ral\s*|rr\s*)(\d{2,4})/i)?.[1];
  const pal={32:"#413328",7024:"#414749",8017:"#463026",6005:"#163d30",3005:"#61242e",5005:"#185780",9005:"#242424",9003:"#eae9e3",7016:"#2e3639",8007:"#745342",9010:"#f4f3e7"};
  return pal[id]?{color:pal[id],metal:.23,rough:.49}:fallback;
@@ -183,12 +184,12 @@ export function hardware(product){
  const id=modelOf(product);if(!id)return null;
  const n=numbers(product), m=coat(product), parts=[];
  const provided=Array.isArray(product?.spec?.fields)?product.spec.fields:[];
- const dim=key=>Number(provided.find(f=>f.key===key)?.value)||0;
- const w=clamp(n.f||dim("width")||300,90,1200),d=clamp(n.g||dim("depth")||240,70,1000);
+ const dim=key=>product.params?.[key]??(Number(provided.find(f=>f.key===key)?.value)||0);
+ const w=clamp(dim("width")||n.f||300,90,1200),d=clamp(dim("depth")||n.g||240,70,1000);
  if(id==="ventoutside"||id==="ventinside")grille(parts,w,d,id==="ventoutside",m,dim("height"));
- else if(id==="hoodcenter"||id==="hoodoffset")extractor(parts,clamp(n.f||dim("width")||550,220,1500),clamp(n.g||dim("depth")||410,160,1300),id==="hoodoffset",m,n.diameter||dim("diameter"),dim("height"),dim("shift"));
+ else if(id==="hoodcenter"||id==="hoodoffset")extractor(parts,clamp(n.f||dim("width")||550,220,1500),clamp(n.g||dim("depth")||410,160,1300),id==="hoodoffset",m,dim("diameter")||n.diameter,dim("height"),dim("shift"));
  else if(id==="ventcap"||id==="ventmesh")ventCap(parts,w,d,id==="ventmesh",m,dim("height"),dim("rise"),dim("overhang"));
- else if(id==="screw"||id==="pressscrew")screw(parts,clamp(n.f||n.diameter||dim("diameter")||4.8,2.4,8),clamp(n.g||(id==="pressscrew"?Math.min(dim("depth")||16,25):dim("depth")||35),7,100),id==="pressscrew",m);
+ else if(id==="screw"||id==="pressscrew")screw(parts,clamp(n.f||n.diameter||dim("diameter")||4.8,2.4,8),clamp(n.g||(dim("depth")||(id==="pressscrew"?16:35)),7,100),id==="pressscrew",m);
  else if(id==="rivet")rivet(parts,clamp(n.f||n.diameter||dim("diameter")||4,2.4,10),clamp(n.g||dim("depth")||12,5,35),m);
  else if(id==="foam"||id==="glue"||id==="sealant")chemistry(parts,id,clamp(n.volume||dim("volume")||(id==="sealant"?300:750),90,1200));
  else return null;

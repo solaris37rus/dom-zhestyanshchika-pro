@@ -2,6 +2,7 @@
 const TAU=Math.PI*2;
 const colours = {"7024":"#3f4249","8017":"#49382e","8019":"#393431","9005":"#1c1c1e","6005":"#244435","3005":"#5f2d36","9003":"#e6e8e4"};
 function paint(p,defaultColor="#49382e"){
+ if(p.color)return p.color;
  const r=((p.name||"")+" "+(p.url||"")).match(/ral[\s_-]*(\d{4})/i);
  return r?colours[r[1]]||defaultColor:defaultColor;
 }
@@ -46,8 +47,8 @@ function extrudedProfile(profile,length,color,rough=.39){
 function gutterChannel(p,color){
  const n=((p.name||"")+" "+(p.url||"")).match(/(\d+(?:[.,]\d+)?)\s*(?:м(?!м)|m)(?:\b|[^\w.]|$)/giu);
  const meters=n?.map(x=>parseFloat(x.replace(",","."))).find(x=>x>=1&&x<=9) || 3;
- const diameter=+(p.name||"").match(/(\d+)\s*мм/i)?.[1]||value(p,"diameter",125);
- const r=diameter*.5, depth=r*1.25,L=value(p,"length",meters*1000),T=.65;
+ const diameter=p.params?.diameter??(+(p.name||"").match(/(\d+)\s*мм/i)?.[1]||value(p,"diameter",125));
+ const r=diameter*.5, depth=r*1.25,L=value(p,"length",meters*1000),T=p.thickness??.65;
  // Broad open arc with thickness, two separate folds/rolls around the free edges.
  const angles=Array.from({length:65},(_,j)=>Math.PI*j/64);
  const profile=angles.map(a=>{
@@ -59,7 +60,7 @@ function gutterChannel(p,color){
  const body=extrudedProfile(profile,L,color);
  const rolls=[-1,1].map(side=>shell(1,28,(row,j,face)=>{
    const a=TAU*j/28,rr=3.35-(face?.72:0);
-   return [L*(row-.5),1.6+rr*Math.sin(a),side*(r-1.6)+rr*Math.cos(a)];
+   return [L*(row-.5),(side<0?5.7:1.6)+rr*Math.sin(a),side*(r-1.6)+rr*Math.cos(a)];
  },{closed:true,...steel}));
  // Rear roll starts from an upturned return leg which is visible from both ends.
  const returnLeg=extrudedProfile([[[0,-r],[0,-r+.68]],[[5.1,-r],[5.1,-r+.68]],[[7.5,-r+1.8],[7,-r+2.35]]],L,color);
@@ -106,9 +107,9 @@ function shortHook(p,color){
 }
 function elbow(p,color,drain=false){
  const text=(p.name||"")+" "+(p.url||"");
- const d=+(p.name||"").match(/(\d+)\s*мм/i)?.[1]||value(p,"diameter",90);
- const angle=(+text.match(/(\d+)[\s-]*(?:градус|gradus)/i)?.[1]||value(p,"angle",60))*Math.PI/180;
- const radius=d*.5,B=radius*2.15, lead=radius*1.43,tail=drain?value(p,"depth",130):radius*1.30,T=.68,N=64;
+ const d=p.params?.diameter??(+(p.name||"").match(/(\d+)\s*мм/i)?.[1]||value(p,"diameter",90));
+ const angle=(p.params?.angle??(+text.match(/(\d+)[\s-]*(?:градус|gradus)/i)?.[1]||value(p,"angle",60)))*Math.PI/180;
+ const radius=d*.5,B=radius*2.15, lead=radius*1.43,tail=drain?value(p,"depth",130):radius*1.30,T=p.thickness??.68,N=64;
  // Tangent transition from each straight socket into the smooth centerline.
  const section=[[-lead,0,0,radius-.6],[-lead+1.35,0,0,radius],[-lead+4.8,0,0,radius],[0,0,0,radius]];
  for(let k=1;k<=28;k++){
@@ -130,6 +131,7 @@ function elbow(p,color,drain=false){
  return [base,seam];
 }
 function value(p,key,fallback){
+ if(Number.isFinite(p.params?.[key]))return p.params[key];
  const a=p.spec?.fields?.find(x=>x.key===key||x.id===key)||p.spec?.dims?.find(x=>x.key===key||x.id===key);
  const n=Number(a?.value);
  return Number.isFinite(n)&&n>0?n:fallback;
@@ -186,9 +188,9 @@ function straight(p,color){
 function clamp(p,color){
  const r=value(p,"diameter",90)*.5+2, W=value(p,"depth",25),T=1.5;
  const collar=shell(1,64,(u,j,f)=>{
-  const a=TAU*j/64+(u?-.04:.04),R=r-(f?T:0);
+  const a=.115+(TAU-.23)*j/63,R=r-(f?T:0);
   return [Math.sin(a)*R,(u-.5)*W,Math.cos(a)*R];
- },{closed:true,reverse:false,color});
+ },{reverse:false,color});
  const dark=darken(color,.67);
  return [collar,block(-9,0,r+7,3,W,17,color),block(9,0,r+7,3,W,17,color),
   block(0,0,r+11,26,4,4,dark),block(14,0,r+11,5,7,7,color),block(-14,0,r+11,5,7,7,color),
@@ -269,7 +271,7 @@ const virtual={
 
 export function gutter(p){
  const spec=Object.hasOwn(virtual,p.model)?virtual[p.model]:null;
- if(spec&&(!p.url||!p.name)){ return {parts:partsCenter(spec[1](p,paint(p,"#858a8d"))),family:spec[0]}; }
+ if(spec){ return {parts:partsCenter(spec[1](p,paint(p,"#858a8d"))),family:spec[0]}; }
  const key=[p.categoryId,p.category,p.parent,p.name,p.url,p.model].filter(Boolean).join(" ").toLowerCase();
  if(!/водост|vodost|gutter|downspout/.test(key))return null;
  const color=paint(p); let parts,family;

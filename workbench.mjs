@@ -1,0 +1,433 @@
+import {paints, meshFor, defaultValues} from './workbench-mesh.mjs';
+import {createViewer} from './viewer.mjs';
+
+const $ = id => document.getElementById(id);
+const $$ = query => [...document.querySelectorAll(query)];
+const mode = document.body.dataset.edition;
+const studio=mode==='wizard', project=mode==='batch', drawing=mode==='drawing';
+const query=new URLSearchParams(location.search);
+const fromCatalog=location.pathname.endsWith('/catalog.html');
+const cartKey='dom-zhestyanshchika-cart-v1', projectKey='dom-zhestyanshchika-project-v2';
+const money = new Intl.NumberFormat('ru',{style:'currency',currency:'RUB',minimumFractionDigits:0,maximumFractionDigits:2});
+const fmt = new Intl.NumberFormat('ru',{maximumFractionDigits:2});
+const stepNames=['Модель','Размеры','Комплектация','Сводка'];
+const previewButtons=$$('[data-view]');
+let inventory, structure, edition, photos, viewer, products, state, attachment, attachmentURL, renderFrame;
+let step=0, showAll=fromCatalog||query.has('q')||query.has('section'), limit=24, editing=null;
+let rows=[], basket=new Map(), draft='', lastMeshKey='';
+const priceOf=p=>{
+  const raw=String(p?.price??'');
+  return p?.kind==='sku'&&/^\d[\d\s]*(?:[.,]\d{1,2})?\s*₽$/.test(raw)?Number(raw.replace(/[\s₽]/g,'').replace(',','.')):0;
+};
+const element=(tag,text,cls)=>{
+  const result=document.createElement(tag);
+  if(text)result.textContent=text;
+  if(cls)result.className=cls;
+  return result;
+};
+function button(text,action,cls) {
+  const b=element('button',text,cls);
+  b.type='button';
+  b.addEventListener('click',action);
+  return b;
+}
+function link(text,href) {
+  const a=element('a',text);
+  a.href=href;return a;
+}
+function storage(key,value) {
+  try{
+    if(value===undefined)return JSON.parse(localStorage.getItem(key)??'null');
+    localStorage.setItem(key,JSON.stringify(value));
+  }catch{return null;}
+}
+const fold=text=>String(text??'').toLowerCase().replace(/ё/g,'е').replace(/(\d)\s*[×xх]\s*(\d)/g,'$1 $2').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+const balance=fields=>fields.every(f=>fits(f,state.values[f.key]));
+const amount=s=>priceOf(s.p)&&s.finish===s.p.finish&&(s.thickness===null||s.thickness===s.p.sheet)&&s.p.fields.every(f=>s.values[f.key]===f.value)?priceOf(s.p)*s.qty:0;
+const photosFor=p=>(photos[p.productKey]??[]).map(photo=>({...photo,src:'photos/'+photo.file}));
+const notation=(value,unit)=>fmt.format(value)+(unit==='°'?'°':' '+unit);
+const line=s=>s.p.fields.filter(f=>Number.isFinite(s.values[f.key])).map(f=>notation(s.values[f.key],f.unit)).slice(0,3).join(' · ');
+const breakdown=s=>[
+  s.p.name, 'Позиция '+s.p.productKey,
+  ...s.p.fields.filter(f=>Number.isFinite(s.values[f.key])).map(f=>f.label+' — '+notation(s.values[f.key],f.unit)),
+  ...(!s.p.spec?.supply?['Покрытие — '+(paints[s.finish]?.[0]??s.finish)]:[]),
+  ...(s.p.activeThickness?['Толщина — '+(s.thickness||s.p.sheet?notation(s.thickness||s.p.sheet,'мм'):'по спецификации')]:[]),
+  'Количество — '+s.qty+' шт.',
+  amount(s)?'Сумма по каталогу — '+money.format(amount(s)):'Стоимость — по запросу'
+];
+function download(text,name,mime='text/plain;charset=utf-8') {
+  const url=URL.createObjectURL(new Blob([text],{type:mime}));
+  const a=link('',url);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);
+}
+function newState(p) {return {p,values:defaultValues(p),finish:p.finish,thickness:null,qty:1};}
+function cleanState(row) {
+  const p=products.get(row?.productKey);
+  if(!p)return null;
+  const s=newState(p);
+  for(const f of p.fields){
+    const n=row.values?.[f.key];
+    if(Number.isFinite(n)&&n>=f.min&&n<=f.max)s.values[f.key]=n;
+  }
+  if(Object.hasOwn(paints,row.finish))s.finish=row.finish;
+  if(p.activeThickness&&[.45,.5,.7,1].includes(row.thickness))s.thickness=row.thickness;
+  if(Number.isInteger(row.qty)&&row.qty>0&&row.qty<=99)s.qty=row.qty;
+  return s;
+}
+function record(s) {
+  return {productKey:s.p.productKey,values:{...s.values},finish:s.finish,thickness:s.thickness,qty:s.qty};
+}
+function fits(f,value) {
+  return Number.isFinite(value)&&value>=f.min&&value<=f.max&&
+    (f.step===1?Number.isInteger(value):Math.abs((value-f.min)/f.step-Math.round((value-f.min)/f.step))<1e-6);
+}
+function clearInvalid() {
+  $$('.fields [aria-invalid]').forEach(el=>el.removeAttribute('aria-invalid'));
+  $('validation').hidden=true;
+}
+function validForAction() {return balance(state.p.fields)&&$('settings').querySelector('[aria-invalid="true"]')===null;}
+function refresh() {
+  paintRecap();
+  scheduleMesh();
+  if(editing!==null&&validForAction()){
+    rows[editing]=record(state);
+    storage(projectKey,rows);
+    paintProject();
+  }
+}
+function select(p,next=null) {
+  if(!p)return;
+  editing=next;
+  state=next===null?newState(p):cleanState(rows[next]);
+  if(!state)return;
+  clearInvalid();
+  paintInputs();paintTiles();paintRecap();paintProject();
+  scheduleMesh();
+  const url=new URL(location.href);
+  for(const key of ['product','model','id'])url.searchParams.delete(key);
+  url.searchParams.set('product',p.productKey);
+  history.replaceState(null,'',url);
+}
+function readInitial() {
+  const key=query.get('product')??query.get('model');
+  const idx=query.has('id')?Number(query.get('id')):-1;
+  return products.get(key)||products.get('type-'+key)||inventory.find(p=>fold(p.name)===fold(key)&&key)||inventory[idx]||products.get(edition.priorities[0]);
+}
+function makeTile(p) {
+  const card=element('article','','product');
+  card.dataset.key=p.productKey;
+  card.dataset.active=String(p===state.p);
+  const b=button('',()=>{
+    if(studio&&step!==0)setStep(0);
+    select(p);
+  },'tile');
+  b.setAttribute('aria-pressed',String(p===state.p));b.dataset.select=p.productKey;
+  const owner=photosFor(p)[0];
+  if(owner||p.illustration){
+    const image=element('img');
+    image.alt=owner?'Фото '+p.name:'Иллюстрация формы';
+    image.src=owner?.src??p.illustration;
+    image.loading='lazy';
+    b.append(image);
+  }
+  const title=element('strong',p.name);
+  b.append(title);
+  if(showAll)b.append(element('small',priceOf(p)?money.format(priceOf(p)):p.kind==='sku'?'Цена по запросу':'Изготовление'));
+  card.append(b);
+  if(priceOf(p)){
+    const n=basket.get(p.url)||0;
+    const add=button(n?'В корзине · '+n:'В корзину',()=>addToCart(p,1),'quick-add');
+    add.dataset.cartKey=p.productKey;
+    card.append(add);
+  }
+  return card;
+}
+function configureGroups() {
+  const cat=$('category').value;
+  const groups=structure.groups.filter(g=>g.section&&(!cat||g.section===cat)&&g.path.split('/').filter(Boolean).length>2);
+  $('group').replaceChildren(new Option('Все подразделы',''),...groups.map(g=>new Option(g.name,g.path)));
+  if(query.has('group')&&groups.some(g=>g.path===query.get('group')))$('group').value=query.get('group');
+}
+function paintTiles() {
+  const filter=$('search').value;
+  const terms=fold(filter).split(' ').filter(Boolean);
+  const cat=$('category').value, group=$('group').value;
+  const all=inventory.filter(p=>(!cat||p.categoryId===cat)&&(!group||p.parent.startsWith(group))&&terms.every(t=>fold([p.name,p.productKey,p.category,p.group].join(' ')).includes(t)));
+  const quick=edition.priorities.map(key=>products.get(key)).filter(Boolean);
+  if(state&&!quick.includes(state.p))quick.push(state.p);
+  const list=showAll?all.slice(0,limit):quick;
+  $('filters').hidden=!showAll;$('result-count').hidden=!showAll;
+  $('result-count').textContent=all.length?'Показано '+list.length+' из '+all.length:'Изделия по этим условиям не найдены.';
+  $('workbench').dataset.filtered=showAll;
+  $('all-models').textContent=showAll?'Быстрый выбор':'Все изделия';
+  $('models').replaceChildren(...list.map(makeTile));
+  $('more').hidden=!showAll||all.length<=limit;
+}
+function markPresets() {
+  for(const b of $('presets').querySelectorAll('button')){
+    b.setAttribute('aria-pressed',String(b.dataset.dim===state.values.width+'x'+state.values.depth));
+  }
+}
+function paintInputs() {
+  const p=state.p;
+  const hasSeat=p.fields.some(f=>f.key==='width')&&p.fields.some(f=>f.key==='depth')&&/^smoke|^post/.test(p.model);
+  $('dimension-tip').textContent=hasSeat?'Измерьте посадочное место под изделием. Свес крыши задаётся отдельно.':'Укажите размеры, подписанные у каждого поля.';
+  $('dimensions').replaceChildren(...p.fields.map(f=>{
+    const input=element('input');
+    input.id='param-'+f.key;input.type='number';input.min=f.min;input.max=f.max;input.step=f.step;input.required=true;
+    input.inputMode=f.step===1?'numeric':'decimal';input.value=state.values[f.key];
+    const label=element('label');
+    const range=element('small',fmt.format(f.min)+'–'+notation(f.max,f.unit));
+    range.id='range-'+f.key;
+    input.setAttribute('aria-describedby',range.id);
+    label.append(element('span',f.label),input,range);
+    input.addEventListener('input',()=>{
+      if(!fits(f,input.valueAsNumber)){invalid(input,'Проверьте поле «'+f.label+'» и допустимый диапазон.');return;}
+      input.removeAttribute('aria-invalid');
+      state.values[f.key]=input.valueAsNumber;
+      if(!$('settings').querySelector('[aria-invalid="true"]'))$('validation').hidden=true;
+      markPresets();refresh();
+    });
+    return label;
+  }));
+  $('presets').replaceChildren(...(hasSeat?[[390,390],[520,390],[520,520],[650,390],[650,520]]:[]).map(([a,b])=>{
+    const control=button(a+' × '+b,()=>{
+      for(const [key,value] of [['width',a],['depth',b]]){
+        state.values[key]=value;
+        $('param-'+key).value=value;
+        $('param-'+key).removeAttribute('aria-invalid');
+      }
+      if(!$('settings').querySelector('[aria-invalid="true"]'))$('validation').hidden=true;
+      markPresets();refresh();
+    });
+    control.dataset.dim=a+'x'+b;
+    return control;
+  }));
+  markPresets();
+  const colors=p.spec?.supply?[p.finish]:['zinc','7024','8017','9003','3005','6005','5005','8007','9005','7016','rr32','stainless'];
+  $('finishes').replaceChildren(...colors.map(id=>{
+    const [title,color]=paints[id]??[id,'#a9aca8'];
+    const b=button('',()=>{state.finish=id;paintColor();refresh();});
+    b.title=title;b.setAttribute('aria-label',title);b.dataset.finish=id;b.style.setProperty('--swatch',color);
+    return b;
+  }));
+  $('thickness-field').hidden=!p.activeThickness;
+  $('thickness').value=state.thickness??'';
+  $('qty').value=state.qty;
+  paintColor();
+}
+function paintColor() {
+  for(const b of $('finishes').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.finish===state.finish));
+  $('finish-name').textContent=state.p.spec?.supply?'Исполнение по спецификации':(paints[state.finish]?.[0]??state.finish)+' · цвет на экране ориентировочный';
+}
+function invalid(input,message) {
+  input.setAttribute('aria-invalid','true');
+  $('validation').textContent=message;
+  $('validation').hidden=false;
+  paintRecap();
+}
+function paintRecap() {
+  const s=state,p=s.p;
+  $('preview').dataset.productKey=p.productKey;
+  $('product-name').textContent=p.name;
+  $('product-meta').textContent=p.category+' · '+(p.kind==='sku'?p.productKey+(p.makerArticle?' · арт. '+p.makerArticle:''):'Форма на заказ');
+  const props=p.fields.map(f=>[f.label,notation(s.values[f.key],f.unit)]);
+  if(!p.spec?.supply)props.push(['Покрытие',paints[s.finish]?.[0]??s.finish]);
+  if(p.activeThickness)props.push(['Толщина',s.thickness||p.sheet?notation(s.thickness||p.sheet,'мм'):'По спецификации']);
+  props.push(['Количество',s.qty+' шт.']);
+  $('summary').replaceChildren(...props.flatMap(([l,v])=>[element('dt',l),element('dd',v)]));
+  const available=photosFor(p);
+  if($('photos').dataset.for!==p.productKey){
+    $('photos').dataset.for=p.productKey;
+    $('photos').replaceChildren(...available.map(entry=>{
+      const a=link('',entry.src), img=element('img');
+      img.src=entry.src;img.alt='Фото владельца · '+entry.label;img.loading='lazy';
+      a.append(img);return a;
+    }));
+    $('photos').hidden=!available.length;
+    const ref=[];
+    if(p.sourceLink)ref.push(link(p.kind==='sku'?'Оригинальная карточка':'Раздел оригинального каталога',p.sourceLink));
+    if(p.refs?.[0])ref.push(link(['product-photo','photo-of-family','unverified-photo'].includes(p.imageMatch)?'Референс формы':p.referenceClass||'Референс формы',p.refs[0]));
+    $('source-links').replaceChildren(...ref);
+  }
+  const valid=validForAction();
+  const total=valid?amount(s):0;
+  $('price-info').textContent=!valid?'Проверьте введённые значения':total?'По каталогу · '+money.format(total):'Стоимость по запросу';
+  $('request').textContent=total?'В корзину':'Запросить расчёт';
+  $('request').disabled=!valid;
+  $('add-position').disabled=!valid;
+  $('add-position').textContent=editing===null?'Добавить позицию':'Готово · новая позиция';
+  $('next').disabled=!valid;
+}
+function scheduleMesh() {
+  cancelAnimationFrame(renderFrame);
+  renderFrame=requestAnimationFrame(()=>{
+    const s=state;
+    const signature=JSON.stringify([s.p.productKey,s.values,s.finish,s.thickness]);
+    if(signature===lastMeshKey)return;
+    lastMeshKey=signature;
+    viewer.show(meshFor(s.p,s.values,s.finish,s.thickness??s.p.sheet),s.p,photosFor(s.p)[0]?.src);
+    $('stage').dataset.meshKey=s.p.productKey;
+  });
+}
+function setStep(value) {
+  step=value;
+  $('workbench').dataset.step=step;
+  $('selection').hidden=step!==0;
+  $('dimension-block').hidden=step!==1;
+  $('finish-block').hidden=step!==2;
+  $('review-block').hidden=step!==3;
+  $('back').disabled=step===0;
+  $('next').hidden=step===3;
+  for(const [i,b] of [...$('steps').children].entries()){
+    if(i===step)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current');
+    b.disabled=i>step+1;
+  }
+}
+function paintProject() {
+  if(!project)return;
+  const current=rows.map(cleanState);
+  const total=current.reduce((sum,s)=>sum+amount(s),0);
+  const quotes=current.filter(s=>!amount(s)).length;
+  $('export-project').disabled=!rows.length;
+  $('project-summary').textContent=rows.length?rows.length+' поз. · по каталогу '+money.format(total)+(quotes?' · на расчёт '+quotes+' поз.':''):'Выберите модель и добавьте первую позицию.';
+  $('project-rows').replaceChildren(...current.map((s,i)=>{
+    const row=element('div','','line');row.dataset.current=String(i===editing);
+    row.append(element('strong',s.p.name),element('span',line(s)),element('span',s.qty+' шт.'),element('span',amount(s)?money.format(amount(s)):'По запросу'),
+      button('Изменить',()=>select(s.p,i)),button('Удалить',()=>{
+        rows.splice(i,1);storage(projectKey,rows);
+        if(editing===i)editing=null; else if(editing!==null&&editing>i)editing--;
+        paintProject();paintRecap();
+      }));
+    return row;
+  }));
+}
+function addToCart(p,count) {
+  if(!priceOf(p))return;
+  basket.set(p.url,Math.min(99,(basket.get(p.url)||0)+count));
+  storage(cartKey,[...basket]);
+  paintCart();
+}
+function paintCart() {
+  let units=0,total=0;
+  const list=[];
+  for(const [url,n] of basket){
+    const p=inventory.find(product=>product.url===url);
+    if(!priceOf(p))continue;
+    units+=n;total+=n*priceOf(p);
+    const row=element('div','','line');
+    row.append(element('strong',p.name),element('span',money.format(n*priceOf(p))),element('span',n+' шт.'),button('+',()=>addToCart(p,1)),button('Убрать',()=>{
+      basket.delete(url);storage(cartKey,[...basket]);paintCart();
+    }));
+    list.push(row);
+  }
+  $('cart-count').textContent=units;
+  $('cart-total').textContent=units?'Итого по каталогу · '+money.format(total):'Корзина пока пуста';
+  $('cart-rows').replaceChildren(...list);
+  $('export-cart').disabled=!units;
+  $$('[data-cart-key]').forEach(b=>{
+    const q=basket.get(products.get(b.dataset.cartKey).url);
+    b.textContent=q?'В корзине · '+q:'В корзину';
+  });
+}
+function selectFile(file) {
+  if(file&&(!/\.(?:webp|jpe?g|png|pdf|dxf|dwg|svg)$/i.test(file.name)||file.size>25*1024*1024)){
+    $('file-info').textContent='Этот файл не подходит. Выберите изображение, PDF, DXF, DWG или SVG до 25 МБ.';
+    return;
+  }
+  if(attachmentURL)URL.revokeObjectURL(attachmentURL);
+  attachment=file;
+  attachmentURL=file?URL.createObjectURL(file):null;
+  $('attachment-preview').hidden=!file||!/^image\/(?:jpeg|png|webp)$/.test(file.type);
+  if(!$('attachment-preview').hidden)$('attachment-preview').src=attachmentURL;
+  else $('attachment-preview').removeAttribute('src');
+  $('remove-file').hidden=!file;
+  $('file-info').textContent=file?file.name+' · файл выбран на этом устройстве':'JPG, PNG, WEBP, PDF, DXF, DWG или SVG · до 25 МБ';
+}
+async function init() {
+  [inventory, structure, edition, photos]=await Promise.all(['inventory','sections','edition','photo-manifest'].map(async key=>{
+    const response=await fetch(key+'.json');
+    if(!response.ok)throw Error(key);
+    return response.json();
+  }));
+  products=new Map(inventory.map(p=>[p.productKey,p]));
+  const priced=new Set(inventory.filter(priceOf).map(p=>p.url));
+  const stored=storage(cartKey);
+  basket=new Map((Array.isArray(stored)?stored:[]).filter(row=>Array.isArray(row)&&priced.has(row[0])&&Number.isInteger(row[1])&&row[1]>0&&row[1]<=99));
+  const saved=storage(projectKey);
+  rows=(Array.isArray(saved)?saved:[]).map(cleanState).filter(Boolean).map(record);
+  for(const [key,label] of Object.entries(structure.categories))$('category').add(new Option(label,key));
+  $('category').value=Object.hasOwn(structure.categories,query.get('section'))?query.get('section'):'';
+  $('search').value=(query.get('q')??'').slice(0,150);
+  configureGroups();
+  $('attachments').hidden=!drawing;$('project').hidden=!project;$('add-position').hidden=!project;
+  if(drawing)$('selection-title').textContent='Базовая форма';
+  if(fromCatalog){
+    document.querySelector('h1').textContent='Каталог изделий';
+    $('intro-copy').textContent='Найдите готовую позицию или выберите форму и задайте размер.';
+  }
+  $('workbench').hidden=false;
+  $('app-status').hidden=true;
+  viewer=createViewer($('stage'),previewButtons,$('stage-note'),$('renderer-label'));
+  select(readInitial());
+  paintCart();
+
+  $('all-models').addEventListener('click',()=>{showAll=!showAll;limit=24;paintTiles();if(showAll)$('search').focus();});
+  $('search').addEventListener('input',()=>{limit=24;paintTiles();});
+  $('category').addEventListener('change',()=>{limit=24;configureGroups();paintTiles();});
+  $('group').addEventListener('change',()=>{limit=24;paintTiles();});
+  $('more').addEventListener('click',()=>{limit+=24;paintTiles();});
+  $('thickness').addEventListener('change',()=>{state.thickness=+$('thickness').value||null;refresh();});
+  $('qty').addEventListener('input',()=>{
+    const n=$('qty').valueAsNumber;
+    if(!Number.isInteger(n)||n<1||n>99){invalid($('qty'),'Укажите от 1 до 99 изделий.');return;}
+    $('qty').removeAttribute('aria-invalid');
+    if(!$('settings').querySelector('[aria-invalid="true"]'))$('validation').hidden=true;
+    state.qty=n;refresh();
+  });
+  $('cart-open').addEventListener('click',()=>$('cart').showModal());
+  $('request').addEventListener('click',()=>{
+    if(amount(state)){addToCart(state.p,state.qty);$('cart').showModal();return;}
+    draft=['Дом жестянщика · Черновик запроса расчёта','',...breakdown(state)];
+    if(drawing){
+      if($('task-note').value.trim())draft.push('Описание — '+$('task-note').value.trim());
+      if(attachment)draft.push('Вложение — '+attachment.name+' (файл сохраняется отдельно)');
+    }
+    draft=draft.join('\n');
+    $('draft-body').textContent=draft;
+    $('download-attachment').hidden=!attachment;
+    if(attachment){$('download-attachment').href=attachmentURL;$('download-attachment').download=attachment.name;}
+    $('draft').showModal();
+  });
+  $('download-draft').addEventListener('click',()=>download(draft,'Запрос расчёта.txt'));
+  $('export-cart').addEventListener('click',()=>{
+    const text=[...basket].map(([url,qty])=>breakdown({...newState(inventory.find(p=>p.url===url)),qty}).join('\n')).join('\n\n');
+    download('Дом жестянщика · Черновик корзины\n\n'+text+'\n\n'+$('cart-total').textContent,'Корзина.txt');
+  });
+  $('add-position').addEventListener('click',()=>{
+    if(editing!==null){editing=null;paintProject();paintRecap();return;}
+    rows.push(record(state));storage(projectKey,rows);paintProject();
+  });
+  $('export-project').addEventListener('click',()=>{
+    const q=value=>'"'+String(value).replace(/"/g,'""')+'"';
+    const matrix=[['Ключ','Изделие','Параметры','Покрытие','Толщина листа, мм','Количество, шт.','Стоимость по каталогу']];
+    for(const row of rows){
+      const s=cleanState(row);
+      matrix.push([s.p.productKey,s.p.name,s.p.fields.map(f=>f.label+' '+notation(s.values[f.key],f.unit)).join(' / '),paints[s.finish]?.[0]??s.finish,s.thickness??'',s.qty,amount(s)||'По запросу']);
+    }
+    download('\uFEFF'+matrix.map(row=>row.map(q).join(';')).join('\r\n'),'Ведомость.csv','text/csv;charset=utf-8');
+  });
+  $('upload').addEventListener('change',()=>selectFile($('upload').files[0]));
+  $('remove-file').addEventListener('click',()=>{$('upload').value='';selectFile(null);});
+  if(studio){
+    $('steps').hidden=false;$('step-actions').hidden=false;
+    $('steps').append(...stepNames.map((name,i)=>button((i+1)+'. '+name,()=>{if(i<step||validForAction())setStep(i);})));
+    $('back').addEventListener('click',()=>setStep(Math.max(0,step-1)));
+    $('next').addEventListener('click',()=>{if(validForAction())setStep(Math.min(3,step+1));});
+    setStep(0);
+  }
+}
+init().catch(error=>{
+  console.error(error);
+  $('app-status').hidden=false;
+  $('app-status').textContent='Каталог не загрузился. Обновите страницу.';
+});

@@ -129,7 +129,8 @@ function pipe(x,y,z,span,rx,ry,finish,wall){
 }
 function snow(key,p,color){
  const seam=key==='snowSeam',l=numberLength(p,950,470,1800);
- const parts=[pipe(-6,116,0,l,10,7,color,1.3),pipe(-6,80,0,l,10,7,color,1.3)];
+ const height=p.params?.height??125, top=height-9, bottom=height-45;
+ const parts=[pipe(-6,top,0,l,10,7,color,1.3),pipe(-6,bottom,0,l,10,7,color,1.3)];
  const hardware={color:'#c6c9ca',metal:.74,rough:.34};
  for(const at of [-l*.365,0,l*.365]){
   if(seam){
@@ -139,29 +140,35 @@ function snow(key,p,color){
    parts.push(shell([[-57,1],[-28,1],[-21,9],[42,9],[52,17],[99,17]],37,1.9,color,at));
   }
   for(const offset of [-11,11]){
-   parts.push(shell([[14,14],[14,129],[4,133],[-9,128]],3.2,2.3,color,at+offset));
-   parts.push(shell([[14,89],[55,17],[73,17]],3.2,2.35,color,at+offset));
-   parts.push(shell([[-1,62],[-1,116],[11,116]],3.1,2.1,color,at+offset));
+   parts.push(shell([[14,14],[14,top+13],[4,top+17],[-9,top+12]],3.2,2.3,color,at+offset));
+   parts.push(shell([[14,bottom+9],[55,17],[73,17]],3.2,2.35,color,at+offset));
+   parts.push(shell([[-1,bottom-18],[-1,top],[11,top]],3.1,2.1,color,at+offset));
   }
-  parts.push(box(-16,77,at-13,-8,83,at+13,color),box(-16,113,at-13,-8,119,at+13,color));
+  parts.push(box(-16,bottom-3,at-13,-8,bottom+3,at+13,color),box(-16,top-3,at-13,-8,top+3,at+13,color));
   const screwY=seam?13:19;
   parts.push(pipe(seam?23:71,screwY,at,43,4,4,hardware,0));
  }
  return {family:seam?'Снегозадерживатель для фальцевой кровли':'Снегозадерживатель для профлиста',parts};
 }
 function numberLength(p,fallback,min,max) {
+ if(Number.isFinite(p.params?.length))return p.params.length;
  const label=String(p?.name||'').toLowerCase();
  const found=label.match(/(?:^|[\s(])(\d+(?:[.,]\d+)?)\s*(м|м\s*пог)(?:\s|[).,]|$)/u);
  const l=found ? Number(found[1].replace(',','.'))*1000 : Number(p?.spec?.length);
  return Number.isFinite(l)&&l>0 ? Math.max(min, Math.min(l,max)) : fallback;
 }
 function shapeSection(key,profile,p){
+ if(p.params?.width&&['sill','baseDrip'].includes(key)){
+  const start=profile[1][0],end=profile[2][0],move=p.params.width-(end-start);
+  return profile.map(([x,y],i)=>[i<2?x:x+move,y]);
+ }
  if(key!=='cap')return profile;
  const s=String(p?.name||'').toLowerCase();
  // Width is advertised for flat parapets; other section sizes are illustrative.
- const width=Number(s.match(/(\d{2,4})\s*мм/)?.[1]);
- if(width<60||width>600||!Number.isFinite(width))return profile;
- return profile.map(([x,y])=>[x*width/224,y]);
+ const width=p.params?.width??Number(s.match(/(\d{2,4})\s*мм/)?.[1]);
+ if(width<35||width>900||!Number.isFinite(width))return profile;
+ const extra=(width-224)/2;
+ return profile.map(([x,y])=>[x+Math.sign(x)*extra,y]);
 }
 export function profiles(p){
  const key=resolve(p);
@@ -174,14 +181,14 @@ export function profiles(p){
  const section=shapeSection(key,shape[1],p);
  const width=Math.max(...section.map(r=>r[0]))-Math.min(...section.map(r=>r[0]));
  // Show a manageable section of very long folded profiles; preserve the section silhouette.
- const span=Math.min(width*4.5,numberLength(p,Math.max(385,width*3.4),200,1900));
+ const span=numberLength(p,Math.max(385,width*3.4),200,6000);
  const center=(Math.max(...section.map(r=>r[1]))+Math.min(...section.map(r=>r[1])))/2;
  const local=section.map(([x,y])=>[x,y-center]);
- const parts=[shell(local,span,1.45,metal)];
+ const parts=[shell(local,span,p.thickness??1.05,metal)];
  if(key==='roofStrip'){
   const point=103;
   parts.push(shell([[point+2,-27-center],[point+10,-29-center],[point+15,-33-center],[point+15,-53-center],[point+4,-57-center]],span*.985,1.45,metal));
  }
- return {family,parts};
+ return {family,parts,datum:key==='sill'||key==='baseDrip' ? [[section[1][0],0,-span/2],[section[2][0],0,span/2]] : undefined};
 }
 

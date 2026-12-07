@@ -24,6 +24,7 @@ function cap(part,offset,n,reverse=false){
 function quad(part,a,b,c,d){ const i=verts(part,[a,b,c,d]);part.i.push(i,i+1,i+2,i,i+2,i+3); }
 function panel(part,face,t=.8){
  let n=norm(cross(sub(face[1],face[0]),sub(face[2],face[0])));
+ t=part.sheet??t;
  let f=face.map(a=>sub(a,mul(n,t)));const a=verts(part,face),b=verts(part,f),k=face.length;
  cap(part,a,k);cap(part,b,k,true);
  for(const [i,j] of edges(k))part.i.push(a+j,a+i,b+i,a+j,b+i,b+j);
@@ -149,14 +150,16 @@ export function chimney(p){
  const isChimney=by("elementyi-dyimoxodov","дымоход"),isFence=by("elementyi-zaborov","забор");
  if(!isChimney&&!isFence)return null;
  const spec=p.spec||{}, field=(key,fallback)=>{const a=spec.fields?.find?.(f=>f.key===key)?.value;return Number.isFinite(a)&&a>0?a:fallback};
- const a=n.match(/(\d{2,4})\s*[x×х]\s*(\d{2,4})/i),w=a?+a[1]:field("width",390),d=a?+a[2]:field("depth",390),finishSpec=finish(s);
+ const A=p.params?.width,B=p.params?.depth;
+ const a=n.match(/(\d{2,4})\s*[x×х]\s*(\d{2,4})/i),w=A??(a?+a[1]:field("width",390)),d=B??(a?+a[2]:field("depth",390)),finishSpec=p.color?{...finish(s),color:p.color,metal:p.finish==="zinc"?.83:.52}:finish(s);
  const {color,metal,rough}=finishSpec,part=create(color,metal,rough),details=create(color,metal,Math.min(.6,rough+.07));
  const inner=create("#4e585c",.83,.45), hardware=create("#9aa4a9",.81,.36),wireMat=create("#55616a",.8,.43);
- let family;
+ part.sheet=p.thickness;details.sheet=p.thickness;
+ let family, datum;
  if(isFence&&/парапет|parapet/.test(s)){
-  const width=Number((n.match(/(\d{2,4})\s*мм/i)||[])[1]||125);
+  const width=p.params?.width??Number((n.match(/(\d{2,4})\s*мм/i)||[])[1]||125);
   const lengthMatch=n.match(/(\d+[.,]\d+|\d+)\s*м(?!м)/iu);
-  const length=lengthMatch?Number(lengthMatch[1].replace(",","."))*1000:1250;
+  const length=p.params?.length??(lengthMatch?Number(lengthMatch[1].replace(",","."))*1000:1250);
   const half=width/2;
   const peak=/fencehip|двухскат/.test(s)?width*.20:/fencehouse|домиком/.test(s)?width*.31:0;
   fold(part,[[-half-15,-43],[-half-6,-37],[-half,-31],[-half,0],...(peak?[[0,peak]]:[]),[half,0],[half,-31],[half+6,-37],[half+15,-43]],length,1.05);
@@ -171,28 +174,33 @@ export function chimney(p){
     ring(part,w+out,d+out,a,w+out-13,d+out-13,a+12,1.1);ring(details,w+out-3,d+out-3,a-3,w+out,d+out,a,.85);
    }
    hip(part,details,w+49,d+49,56+tiers*21,38);
+   datum=rectangle(w,d,0);
    family="fence-tiered-cap";
   }else if(/postlight|подсвет/.test(s)){
    ring(part,w,d,0,w,d,48,1);
    const lights=create("#f9d793",.08,.22);
    ring(lights,w-12,d-12,47,w-12,d-12,63,2.1);
    ring(details,w-17,d-17,48,w-17,d-17,63,.75);
-   hip(part,details,w+70,d+70,78,field("rise",105));
-   return {family:"fence-lit-cap",parts:centered([part,details,lights])};
+   const over=2*field("overhang",35);
+   hip(part,details,w+over,d+over,78,field("rise",105));
+   return {family:"fence-lit-cap",parts:centered([part,details,lights]),datum:rectangle(w,d,0)};
   }else{
    ring(part,w,d,0,w,d,49,1.08);ring(details,w+1,d+1,0,w+9,d+9,3,1);
-  ring(part,w,d,49,w+68,d+68,62,.9);
-  hip(part,details,w+70,d+70,68,p.url?142:field("rise",142));
+  const over=2*field("overhang",35);
+  ring(part,w,d,49,w+over-2,d+over-2,62,.9);
+  hip(part,details,w+over,d+over,68,field("rise",142));
   ring(inner,w-20,d-20,49,w-28,d-28,53,1.15);
   for(const a of rectangle(w-8,d-8,48))screw(hardware,a,2);
+   datum=rectangle(w,d,0);
    family="fence-post-cap";
   }
  }else if(isChimney&&/дымник|dyimnik|smoke/.test(s)){
   const type=/smokemesh|сетк|setkoj/.test(s)?"mesh":/smokegrille|реш[её]тк|reshet/.test(s)?"grille":/smoketrim|нащельн|nashheln/.test(s)?"trim":"open";
-  const height=p.url?Math.round(Math.max(100,Math.min(w,d)*.285)):field("height",125),base=60,roof=base+height+13,over=p.url?54:field("overhang",54),hh=p.url?Math.round(Math.min(w+108,d+108)*.234):field("rise",110);
+  const height=field("height",125),base=60,roof=base+height+13,over=field("overhang",54),hh=field("rise",110);
   ring(part,w+58,d+58,0,w+22,d+22,26,1);ring(details,w+56,d+56,-1,w+58,d+58,0,1.02);
   ring(part,w+22,d+22,26,w,d,base-4,1.05);
   ring(part,w,d,base-4,w-19,d-19,base,1.05);ring(inner,w-19,d-19,base,w-19,d-19,base-8,.9);
+  datum=rectangle(w,d,base-4);
   if(type==="trim"){
    ring(part,w+72,d+72,31,w+8,d+8,base-7,.95);
    ring(details,w+72,d+72,31,w+59,d+59,24,1.1);
@@ -214,6 +222,7 @@ export function chimney(p){
   if(ornament){ring(details,w,d,H-55,w+34,d+34,H-43,1);ring(part,w+34,d+34,H-43,w+34,d+34,H-30,1);ring(part,w+34,d+34,H-30,w,d,H-22,1);}
   for(const a of rectangle(w+2,d+2,0))bar(details,a,shift(a,H-23),9,2);
   if(standing)for(const z of [-d/2-1,d/2+1])for(const x of [-w*.25,0,w*.25])bar(details,[x,10,z],[x,H-21,z],5,5);
+  datum=rectangle(w,d,0);
   family="chimney-casing";
  }else if(isChimney&&/фартук|fartuk/.test(s)){
   const H=field("height",98), round=/round|кругл/.test(s), standing=/seam|фальц/.test(s);
@@ -229,7 +238,8 @@ export function chimney(p){
     wire(details,rim[a],rim[b],1.2,5);
    }
   }else{
-   ring(part,w+125,d+125,0,w*.6,d*.6,18,.85);ring(details,w+125,d+125,0,w+115,d+115,-4,1.1);ring(part,w*.6,d*.6,18,w*.6,d*.6,H,.95);
+   ring(part,w+125,d+125,0,w,d,18,.85);ring(details,w+125,d+125,0,w+115,d+115,-4,1.1);ring(part,w,d,18,w,d,H,.95);
+   datum=rectangle(w,d,18);
    if(standing)for(const x of [-w*.42,w*.42])bar(details,[x,2,-d*.61],[x,2,d*.61],4,9);
   }
   family="chimney-flashing";
@@ -237,6 +247,6 @@ export function chimney(p){
   fold(part,[[-65,-3],[-59,1],[-56,9],[-49,16],[-16,16],[-12,12],[12,12],[16,16],[49,16],[56,9],[59,1],[65,-3]],spec.length||1500,.85);
   family="picket";
  }else return null;
- return {family,parts:centered([part,details,inner,hardware,wireMat])};
+ return {family,parts:centered([part,details,inner,hardware,wireMat]),datum};
 }
 

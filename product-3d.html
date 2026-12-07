@@ -1,5 +1,95 @@
-<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>3D-примерка · Дом жестянщика</title><link rel="stylesheet" href="product-3d.css"><script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script><script type="module" src="product-3d.js"></script></head><body>
-<header><a href="./" class="brand"><img src="logo.svg" alt="">Дом жестянщика</a><nav aria-label="Навигация по сайту"><a href="./catalog.html">Каталог</a><a href="./order.html">Конфигуратор</a></nav></header>
-<main><div class="topline">ОБЪЁМНАЯ ВИТРИНА</div><h1 id="model-name">3D-примерка изделия</h1><p id="model-family" class="lead"></p>
-<div class="layout"><section class="stage" aria-label="Интерактивная модель"><div class="stage-head"><b>3D-модель</b><span>Тяните, чтобы повернуть</span></div><div class="screen" id="screen"><div id="state" role="status">Загружаем форму…</div></div><div class="stage-tools"><button id="rotate" type="button" aria-pressed="false" disabled>Автоповорот</button><button id="top" type="button" disabled>Вид сверху</button><button id="reset" type="button" disabled>Сбросить вид</button></div></section>
-<aside><figure><img id="photo" alt="" hidden><figcaption id="caption">Оригинальное изображение товара</figcaption></figure><p>Модель показывает форму и покрытие. Цвет на экране и пропорции могут отличаться от готового изделия. Это не производственный чертёж.</p><div class="actions"><a id="order" class="primary" href="./order.html">К настройке</a><a id="original" hidden>Оригинальная карточка</a></div></aside></div></main></body></html>
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="description" content="Дом жестянщика. Каталог изделий со сменой размеров и интерактивным 3D-превью.">
+  <meta name="build" content="workbench-20261207-2">
+  <title>Проект · Дом жестянщика</title>
+  <link rel="icon" href="logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="workbench.css?v=workbench-20261207-2">
+  <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+  <script type="module" src="workbench.mjs?v=workbench-20261207-2"></script>
+</head>
+<body data-edition="batch">
+  <header class="site-head">
+    <div class="page head-inner">
+      <a href="./" class="brand"><img src="logo.svg" alt=""><span>Дом<br>жестянщика</span></a>
+      <span class="edition-name">Проект</span>
+      <nav aria-label="Меню"><a href="./">Конструктор</a><a href="catalog.html">Каталог</a><a href="#services">Услуги и контакты</a></nav>
+      <button type="button" id="cart-open" aria-haspopup="dialog">Корзина <b id="cart-count">0</b></button>
+    </div>
+  </header>
+  <main class="page">
+    <header class="intro">
+      <div><p class="intro-type">Проект</p><h1>Ведомость для объекта</h1></div>
+      <p id="intro-copy">Добавляйте позиции и проверяйте каждую в 3D.</p>
+    </header>
+    <p id="app-status" role="status">Загружаем каталог…</p>
+    <div id="workbench" class="workbench" hidden>
+      <nav class="wizard-steps" aria-label="Шаги подбора" id="steps" hidden></nav>
+      <section id="project" class="panel project" aria-labelledby="project-title" hidden>
+        <div class="panel-head"><div><h2 id="project-title">Позиции ведомости</h2><p id="project-summary">Ведомость пока пуста</p></div><button type="button" id="export-project">Скачать ведомость</button></div>
+        <div id="project-rows"></div>
+      </section>
+      <section id="attachments" class="panel attachments" aria-labelledby="attach-title" hidden>
+        <h2 id="attach-title">Ваш эскиз или фото</h2>
+        <p>Файл остаётся в браузере. Базовую форму и размеры можно задать вручную.</p>
+        <label class="upload"><span>Выбрать файл</span><input type="file" id="upload" accept="image/jpeg,image/png,image/webp,application/pdf,.dxf,.dwg,.svg"></label>
+        <p id="file-info" role="status">JPG, PNG, WEBP, PDF, DXF, DWG или SVG · до 25 МБ</p>
+        <img id="attachment-preview" hidden alt="Превью вашего вложения">
+        <button type="button" id="remove-file" hidden>Убрать файл</button>
+        <label class="task-note">Описание задачи<textarea id="task-note" rows="4" maxlength="1500" placeholder="Например, деталь устанавливается поверх кирпичного столба"></textarea></label>
+      </section>
+      <section id="selection" class="panel selection" aria-labelledby="selection-title">
+        <div class="panel-head"><h2 id="selection-title">Модель</h2><button id="all-models" type="button">Все изделия</button></div>
+        <div class="filter-tools" id="filters" hidden>
+          <label><span>Поиск</span><input type="search" id="search" placeholder="Название, размер, RAL или SKU"></label>
+          <label><span>Раздел</span><select id="category"><option value="">Все разделы</option></select></label>
+          <label><span>Подраздел</span><select id="group"><option value="">Все подразделы</option></select></label>
+        </div>
+        <p id="result-count" class="muted" hidden></p>
+        <div id="models" class="products"></div>
+        <button type="button" id="more" hidden>Показать ещё</button>
+      </section>
+      <section id="settings" class="panel settings" aria-label="Параметры изделия">
+        <section id="dimension-block"><h2>Размер</h2><p class="muted" id="dimension-tip">Допустимый диапазон указан под каждым полем.</p>
+          <div class="presets" id="presets"></div><div id="dimensions" class="fields"></div></section>
+        <section id="finish-block"><h2>Покрытие и количество</h2><div id="finishes" class="swatches" role="group" aria-label="Цвет покрытия"></div><p id="finish-name" class="muted"></p>
+          <div class="fields close-fields"><label id="thickness-field">Толщина листа<select id="thickness"><option value="">По спецификации</option><option value="0.45">0,45 мм</option><option value="0.5">0,50 мм</option><option value="0.7">0,70 мм</option><option value="1">1,00 мм</option></select></label>
+          <label>Количество, шт.<input id="qty" type="number" min="1" max="99" step="1" value="1" inputmode="numeric"></label></div>
+        </section>
+        <section id="review-block" hidden><h2>Проверьте комплектацию</h2><p>Размеры, покрытие и количество указаны в сводке. Черновик можно скачать.</p></section>
+        <div class="step-actions" id="step-actions" hidden><button id="back" type="button">Назад</button><button class="primary" id="next" type="button">Далее</button></div>
+        <p id="validation" class="validation" role="status" hidden></p>
+      </section>
+      <aside id="preview" class="preview panel" aria-labelledby="preview-title">
+        <div class="viewer-wrap"><div class="stage-head"><h2 id="preview-title">3D-превью</h2><span id="renderer-label">Ориентировочная форма</span></div>
+        <div id="stage"><p id="stage-note" role="status">Готовим модель…</p></div>
+        <div class="view-tools" aria-label="Управление видом">
+          <button data-view="front" type="button">3/4</button><button data-view="top" type="button">Сверху</button>
+          <button data-view="side" type="button">Сбоку</button><button data-view="out" type="button" aria-label="Уменьшить масштаб">−</button><button data-view="in" type="button" aria-label="Увеличить масштаб">+</button>
+        </div>
+        </div><div class="recap">
+          <div class="product-meta" id="product-meta"></div><h2 id="product-name"></h2>
+          <dl id="summary"></dl>
+          <div id="photos" hidden></div>
+          <div id="source-links" class="source-links"></div>
+          <p id="price-info" class="price-info"></p>
+          <div class="recap-actions"><button class="primary" id="request" type="button"></button><button id="add-position" type="button" hidden>Добавить позицию</button></div>
+          <p class="muted" id="recap-help">Демо. Черновики сохраняются локально.</p>
+        </div>
+      </aside>
+    </div>
+    <section id="services" class="services">
+      <div><h2>Изготовление и монтаж</h2><p>Дымники, отливы, водостоки и доборные элементы.</p><a href="https://xn----8sbkfenolmf1bm6gwd.xn--p1ai/uslugi/montazh-dyimnikov">Монтаж дымников на оригинальном сайте</a></div>
+      <div><h2>Контакты</h2><p>Кохма, ул. Кузнечная, 10</p><p><a href="tel:+74932546646">+7 (4932) 54-66-46</a><br><a href="tel:+79051080150">+7 (905) 108-01-50</a><br><a href="mailto:dom-zhestyanshchika@mail.ru">dom-zhestyanshchika@mail.ru</a></p></div>
+    </section>
+  </main>
+  <footer><div class="page">Дом жестянщика · Проект <span>Демонстрационная версия</span></div></footer>
+  <dialog id="cart" aria-labelledby="cart-title"><div class="panel-head"><h2 id="cart-title">Корзина</h2><form method="dialog"><button type="submit">Закрыть</button></form></div><div id="cart-rows"></div><p id="cart-total" aria-live="polite"></p><button type="button" id="export-cart">Скачать черновик корзины</button></dialog>
+  <dialog id="draft" aria-labelledby="draft-title"><div class="panel-head"><h2 id="draft-title">Черновик запроса расчёта</h2><form method="dialog"><button type="submit">Закрыть</button></form></div><pre id="draft-body"></pre><button class="primary" type="button" id="download-draft">Скачать черновик</button> <a id="download-attachment" hidden>Сохранить вложение отдельно</a></dialog>
+  <noscript><p class="page">Для интерактивного каталога включите JavaScript.</p></noscript>
+</body>
+</html>
