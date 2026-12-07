@@ -109,14 +109,73 @@ function bracket(body,trim,fast,corner,y0,y1,outward=norm([Math.sign(corner[0]),
  bar(body,shift(a,-.1),shift(b,-.1),31,1.4);
  screw(fast,add(anchor,mul(side,9)),2);screw(fast,add(anchor,mul(side,-9)),2);
 }
-function frame(body,minor,internal,w,d,y0,y1,type){
+function visibleFasteners(part,w,d,y,number=2){
+ const outline=rectangle(w,d,y);
+ for(const [i,j] of edges(4)){
+  const a=outline[i],b=outline[j],out=cross(norm(sub(b,a)),Y);
+  for(let n=1;n<=number;n++){
+   const center=add(mix(a,b,n/(number+1)),mul(out,.14));
+   wire(part,center,add(center,mul(out,1.5)),2.2,10);
+  }
+ }
+}
+function archedSupport(part,fast,anchor,out,y0,y1,reach){
+ const side=cross(Y,out),thickness=part.sheet??1.05;
+ const section=[[-28,-5],[-28,0],[-21,1],[-16,3.6],[16,3.6],[21,1],[28,0],[28,-5]];
+ const at=t=>add(rest(anchor,y0+(y1-y0)*t),mul(out,reach*(.18*t+.82*t*t)));
+ const place=(center,x,z)=>add(add(center,mul(side,x)),mul(out,z));
+ const steps=26;
+ for(let row=0;row<steps;row++){
+  const a=at(row/steps),b=at((row+1)/steps);
+  for(let k=1;k<section.length;k++){
+   const [x,z]=section[k-1],[u,v]=section[k];
+   panel(part,[place(a,x,z),place(a,u,v),place(b,u,v),place(b,x,z)],thickness);
+  }
+ }
+ for(const [t,x] of [[.055,-14],[.055,14],[.947,-14],[.947,14]]){
+  const base=place(at(t),x,3.6);
+  wire(fast,base,add(base,mul(out,1.4)),2.25,10);
+ }
+}
+function tieredCap(part,details,inner,fast,w,d,count){
+ const bottom=6,first=44,step=34,outer=80;
+ ring(part,w+22,d+22,0,w,d,bottom,1);
+ ring(part,w,d,bottom,w,d,first-10,1.1);
+ ring(inner,w-8,d-8,bottom,w-8,d-8,first+count*step+12,.9);
+ const sections=[];
+ for(let i=0;i<count;i++){
+  const y=first+i*step,band=create(part.color,part.metal,part.rough);
+  band.sheet=part.sheet;
+  band.role="tier";
+  ring(band,w+outer-7,d+outer-7,y-2,w+outer,d+outer,y,.85);
+  ring(band,w+outer,d+outer,y,w+outer,d+outer,y+16,1.05);
+  ring(band,w+outer,d+outer,y+16,w-9,d-9,y+20,1.05);
+  visibleFasteners(fast,w+outer,d+outer,y+9);
+  sections.push(band);
+ }
+ const capY=first+(count-1)*step+48;
+ ring(part,w+30,d+30,capY-28,w+30,d+30,capY,1.1);
+ const lid=rectangle(w+30,d+30,capY),peak=[0,capY+19,0];
+ for(const [i,j] of edges(4)){
+  panel(part,[lid[i],lid[j],peak],1.05);
+  bar(details,shift(lid[i],.8),shift(peak,.8),2,.7);
+ }
+ visibleFasteners(fast,w+30,d+30,capY-14);
+ return {family:"fence-tiered-cap",parts:centered([part,...sections,details,inner,fast]),datum:rectangle(w,d,bottom)};
+}
+function frame(body,minor,internal,w,d,y0,y1,type,fast){
  const edge=rectangle(w,d,y0);
  for(const [a,b] of edges(edge.length)){
   const p=edge[a],q=edge[b],along=norm(sub(q,p)),outside=cross(along,Y);
   const pts=(u,y,v=0)=>add(rest(mix(p,q,u),y),mul(outside,v));
   const len=Math.hypot(...sub(q,p));
-  for(const z of [y0,y1])bar(minor,pts(0,z),pts(1,z),8,7);
-  for(const z of [0,1])bar(minor,pts(z,y0),pts(z,y1),8,8);
+  const visible=type==="mesh"?17:8;
+  for(const z of [y0,y1])bar(minor,pts(0,z),pts(1,z),7,visible);
+  for(const z of [0,1])bar(minor,pts(z,y0),pts(z,y1),visible,7,outside);
+  if(fast)for(const y of [y0,y1])for(const t of [.09,.5,.91]){
+   const center=pts(t,y,3.55);
+   wire(fast,center,add(center,mul(outside,1.1)),1.9,8);
+  }
   if(type==="mesh"){
    const H=y1-y0, pitch=12;
    // Two independent families of diagonal wires, clipped to the opening.
@@ -168,14 +227,7 @@ export function chimney(p){
   family=peak?"pitched-parapet":"flat-parapet";
  }else if(isFence&&/колпак|kolpak/.test(s)){
   if(/posttrim|нащельн/.test(s)){
-   ring(part,w,d,0,w,d,52,1.1); const tiers=Math.min(12,field("tiers",3));
-   for(let i=0;i<tiers;i++){
-    const out=34+(tiers-i)*8,a=56+i*21;
-    ring(part,w+out,d+out,a,w+out-13,d+out-13,a+12,1.1);ring(details,w+out-3,d+out-3,a-3,w+out,d+out,a,.85);
-   }
-   hip(part,details,w+49,d+49,56+tiers*21,38);
-   datum=rectangle(w,d,0);
-   family="fence-tiered-cap";
+   return tieredCap(part,details,inner,hardware,w,d,field("tiers",3));
   }else if(/postlight|подсвет/.test(s)){
    ring(part,w,d,0,w,d,48,1);
    const lights=create("#f9d793",.08,.22);
@@ -197,8 +249,16 @@ export function chimney(p){
  }else if(isChimney&&/дымник|dyimnik|smoke/.test(s)){
   const type=/smokemesh|сетк|setkoj/.test(s)?"mesh":/smokegrille|реш[её]тк|reshet/.test(s)?"grille":/smoketrim|нащельн|nashheln/.test(s)?"trim":"open";
   const height=field("height",125),base=60,roof=base+height+13,over=field("overhang",54),hh=field("rise",110);
-  ring(part,w+58,d+58,0,w+22,d+22,26,1);ring(details,w+56,d+56,-1,w+58,d+58,0,1.02);
-  ring(part,w+22,d+22,26,w,d,base-4,1.05);
+  if(type==="mesh"){
+   ring(part,w+112,d+112,0,w+12,d+12,14,1);
+   ring(details,w+107,d+107,-1.8,w+112,d+112,0,1.02);
+   ring(part,w+12,d+12,14,w+12,d+12,base-5,1.05);
+   ring(details,w+15,d+15,base-7,w+12,d+12,base-5,1);
+   ring(part,w+12,d+12,base-5,w,d,base-4,1);
+  }else{
+   ring(part,w+58,d+58,0,w+22,d+22,26,1);ring(details,w+56,d+56,-1,w+58,d+58,0,1.02);
+   ring(part,w+22,d+22,26,w,d,base-4,1.05);
+  }
   ring(part,w,d,base-4,w-19,d-19,base,1.05);ring(inner,w-19,d-19,base,w-19,d-19,base-8,.9);
   datum=rectangle(w,d,base-4);
   if(type==="trim"){
@@ -206,8 +266,17 @@ export function chimney(p){
    ring(details,w+72,d+72,31,w+59,d+59,24,1.1);
   }
   hip(part,details,w+over*2,d+over*2,roof,hh);
-  if(type==="mesh"||type==="grille")frame(part,inner,wireMat,w-32,d-32,base+6,roof-23,type);
-  if(type==="mesh"||type==="grille"){
+  if(type==="mesh"){
+   frame(part,part,wireMat,w-24,d-24,base+9,roof-23,type,hardware);
+   visibleFasteners(hardware,w+over*2,d+over*2,roof-8,3);
+   const offset=Math.min(8.5,over/3);
+   const corners=rectangle(w+offset*2,d+offset*2,base);
+   for(const [a,b] of edges(4)){
+    const c=corners[a],e=corners[b],outward=cross(norm(sub(e,c)),Y);
+    for(const t of [.22,.78])archedSupport(part,hardware,mix(c,e,t),outward,base-4,roof-10,Math.max(1,over-offset-1.5));
+   }
+  }else if(type==="grille"){
+   frame(part,inner,wireMat,w-32,d-32,base+6,roof-23,type);
    const corners=rectangle(w+12,d+12,base);
    for(const [a,b] of edges(4)){
     const c=corners[a],d1=corners[b],outward=cross(norm(sub(d1,c)),Y);
@@ -249,4 +318,3 @@ export function chimney(p){
  }else return null;
  return {family,parts:centered([part,details,inner,hardware,wireMat]),datum};
 }
-

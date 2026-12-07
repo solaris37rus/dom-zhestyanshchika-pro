@@ -66,7 +66,7 @@ function cleanState(row) {
   const s=newState(p);
   for(const f of p.fields){
     const n=row.values?.[f.key];
-    if(Number.isFinite(n)&&n>=f.min&&n<=f.max)s.values[f.key]=n;
+    if(fits(f,n))s.values[f.key]=n;
   }
   if(Object.hasOwn(paints,row.finish))s.finish=row.finish;
   if(p.activeThickness&&[.45,.5,.7,1].includes(row.thickness))s.thickness=row.thickness;
@@ -77,7 +77,7 @@ function record(s) {
   return {productKey:s.p.productKey,values:{...s.values},finish:s.finish,thickness:s.thickness,qty:s.qty};
 }
 function fits(f,value) {
-  return Number.isFinite(value)&&value>=f.min&&value<=f.max&&
+  return Number.isFinite(value)&&value>=f.min&&value<=f.max&&(!f.options||f.options.includes(value))&&
     (f.step===1?Number.isInteger(value):Math.abs((value-f.min)/f.step-Math.round((value-f.min)/f.step))<1e-6);
 }
 function clearInvalid() {
@@ -164,26 +164,36 @@ function paintTiles() {
 }
 function markPresets() {
   for(const b of $('presets').querySelectorAll('button')){
-    b.setAttribute('aria-pressed',String(b.dataset.dim===state.values.width+'x'+state.values.depth));
+    const key=state.values.width+'x'+state.values.depth;
+    const active=b.dataset.dim==='custom'?
+      ![...$('presets').querySelectorAll('button')].some(control=>control.dataset.dim===key):b.dataset.dim===key;
+    b.setAttribute('aria-pressed',String(active));
   }
 }
 function paintInputs() {
   const p=state.p;
   const hasSeat=p.fields.some(f=>f.key==='width')&&p.fields.some(f=>f.key==='depth')&&/^smoke|^post/.test(p.model);
-  $('dimension-tip').textContent=hasSeat?'Измерьте посадочное место под изделием. Свес крыши задаётся отдельно.':'Укажите размеры, подписанные у каждого поля.';
+  $('dimension-tip').textContent=p.model==='postTrim'?'На фото три нащельника. Вариант с пятью требует согласования.':hasSeat?'Измерьте посадочное место под изделием. Свес крыши задаётся отдельно.':'Укажите размеры, подписанные у каждого поля.';
   $('dimensions').replaceChildren(...p.fields.map(f=>{
-    const input=element('input');
-    input.id='param-'+f.key;input.type='number';input.min=f.min;input.max=f.max;input.step=f.step;input.required=true;
-    input.inputMode=f.step===1?'numeric':'decimal';input.value=state.values[f.key];
+    const input=element(f.options?'select':'input');
+    input.id='param-'+f.key; input.required=true;
+    if(f.options){
+      input.append(...f.options.map(value=>new Option(value===5?'5 · на согласование':String(value),value)));
+    }else{
+      input.type='number';input.min=f.min;input.max=f.max;input.step=f.step;
+      input.inputMode=f.step===1?'numeric':'decimal';
+    }
+    input.value=state.values[f.key];
     const label=element('label');
-    const range=element('small',fmt.format(f.min)+'–'+notation(f.max,f.unit));
+    const range=element('small',f.options?'Количество, шт.':fmt.format(f.min)+'–'+notation(f.max,f.unit));
     range.id='range-'+f.key;
     input.setAttribute('aria-describedby',range.id);
     label.append(element('span',f.label),input,range);
     input.addEventListener('input',()=>{
-      if(!fits(f,input.valueAsNumber)){invalid(input,'Проверьте поле «'+f.label+'» и допустимый диапазон.');return;}
+      const value=f.options?Number(input.value):input.valueAsNumber;
+      if(!fits(f,value)){invalid(input,'Проверьте поле «'+f.label+'» и допустимый диапазон.');return;}
       input.removeAttribute('aria-invalid');
-      state.values[f.key]=input.valueAsNumber;
+      state.values[f.key]=value;
       if(!$('settings').querySelector('[aria-invalid="true"]'))$('validation').hidden=true;
       markPresets();refresh();
     });
@@ -202,8 +212,17 @@ function paintInputs() {
     control.dataset.dim=a+'x'+b;
     return control;
   }));
+  if(hasSeat){
+    const custom=button('Другой размер',()=>{
+      const width=$('param-width');
+      width.focus();width.select();
+    });
+    custom.dataset.dim='custom';
+    $('presets').append(custom);
+  }
   markPresets();
   const colors=p.spec?.supply?[p.finish]:['zinc','7024','8017','9003','3005','6005','5005','8007','9005','7016','rr32','stainless'];
+  if(p.model==='postTrim')colors.unshift('brownPhoto');
   $('finishes').replaceChildren(...colors.map(id=>{
     const [title,color]=paints[id]??[id,'#a9aca8'];
     const b=button('',()=>{state.finish=id;paintColor();refresh();});

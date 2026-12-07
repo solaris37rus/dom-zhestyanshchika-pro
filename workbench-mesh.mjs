@@ -9,7 +9,8 @@ export const paints = {
   '3005': ['RAL 3005', '#632e38'], '6005': ['RAL 6005', '#2a4b40'],
   '5005': ['RAL 5005', '#25517a'], '8007': ['RAL 8007', '#754c35'],
   '9005': ['RAL 9005', '#262626'], '7016': ['RAL 7016', '#374047'],
-  rr32: ['RR 32', '#46342f'], stainless: ['Нержавеющая сталь', '#c1cbd2']
+  rr32: ['RR 32', '#46342f'], stainless: ['Нержавеющая сталь', '#c1cbd2'],
+  brownPhoto: ['Коричневый по фото', '#58473e']
 };
 
 export function meshFor(product, values, finish, thickness) {
