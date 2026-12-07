@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>Конструктор дымников · Дом жестянщика</title><style>
+:root{color-scheme:dark;--yellow:#ffd62e;--muted:#b6bcc6;--line:#343c48}*{box-sizing:border-box}body{margin:0;color:#f8f8f8;background:#11141a;font:16px/1.5 system-ui,sans-serif}.wrap{width:min(1160px,calc(100% - 32px));margin:auto}header{border-bottom:1px solid var(--line);background:#15191f}nav{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 0}.brand{display:flex;align-items:center;gap:10px;font-weight:800}.brand img{width:44px;height:38px;object-fit:contain}a{color:inherit;text-underline-offset:.2em}.brand,a.cta{text-decoration:none}main{padding:42px 0 64px}.eyebrow{color:var(--yellow);font-weight:800;letter-spacing:.12em;font-size:.81rem}h1{font-size:clamp(2rem,7vw,4.1rem);line-height:1;margin:.25em 0;letter-spacing:-.04em}p{color:var(--muted);margin:.65em 0 1.2em}.grid{display:grid;grid-template-columns:1.75fr 1fr;gap:18px;margin-top:24px}.stage,.controls{background:#1b2028;border:1px solid var(--line);border-radius:16px;overflow:hidden}.stage{position:relative}canvas{display:block;width:100%;height:clamp(290px,49vw,560px);touch-action:none;cursor:grab}canvas:active{cursor:grabbing}.toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:10px 14px;border-top:1px solid var(--line)}.toolbar label{font-size:.875rem;display:flex;align-items:center;gap:7px}.toolbar input{width:90px;accent-color:var(--yellow)}.controls{padding:18px}.fields{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}label{display:block;font-weight:650}select,input,button{font:inherit}select,input[type=number]{display:block;width:100%;margin-top:5px;border:1px solid #536071;border-radius:8px;padding:9px;color:#fff;background:#141921}.hint{font-size:.875rem;margin:10px 0}button,.cta{border:1px solid var(--line);border-radius:8px;background:#282f39;color:white;padding:7px 10px;display:inline-block}button:hover{background:#373e49}.cta{background:var(--yellow);color:#171717;font-weight:800;width:100%;text-align:center;margin-top:10px}a:focus-visible,canvas:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--yellow);outline-offset:3px}.modelname{margin:0 0 10px;font-size:1.2rem}@media(max-width:750px){.grid{grid-template-columns:1fr}main{padding-top:26px}.controls{order:-1}}
+</style></head><body><header><nav class="wrap"><a class="brand" href="../"><img src="../logo.svg" alt="">Дом жестянщика</a><a href="../configurator/">Конфигуратор</a></nav></header><main class="wrap"><span class="eyebrow">ПРОСМОТР ИЗДЕЛИЯ</span><h1>Дымник в объёме</h1><p>Сравните исполнения и пропорции. Перетащите модель, чтобы рассмотреть её со всех сторон.</p>
+<div class="grid"><section class="stage" aria-label="Объёмный просмотр"><canvas id="canvas" tabindex="0" aria-label="Объёмная модель. Стрелки на клавиатуре вращают модель."></canvas><div class="toolbar"><button id="left" type="button" aria-label="Повернуть влево">←</button><button id="right" type="button" aria-label="Повернуть вправо">→</button><label>Масштаб <input id="zoom" type="range" min="65" max="140" value="100" aria-label="Масштаб"></label><button id="reset" type="button">Исходный вид</button></div></section>
+<section class="controls"><h2 class="modelname">Параметры модели</h2><label>Исполнение <select id="type"><option value="smoke">Простой</option><option value="smokeMesh" selected>С сеткой</option><option value="smokeGrille">С решёткой</option><option value="smokeTrim">С нащельником</option></select></label><div class="fields"><label>Ширина, мм<input id="w" type="number" min="200" max="1200" value="520"></label><label>Глубина, мм<input id="d" type="number" min="200" max="1200" value="390"></label><label>Подъём, мм<input id="rise" type="number" min="60" max="320" value="115"></label><label>Свес, мм<input id="overhang" type="number" min="20" max="150" value="55"></label></div><label>Покрытие<select id="finish"><option value="#a6b0bd">Оцинковка</option><option value="#4e5666">RAL 7024 · графитовый</option><option value="#684a41">RAL 8017 · коричневый</option><option value="#723540">RAL 3005 · бордовый</option><option value="#41604b">RAL 6005 · зелёный</option></select></label><p class="hint">Модель иллюстративная: размеры и цвет на экране не являются производственным чертежом.</p><a id="open" class="cta" href="../configurator/?product=smokeMesh">Настроить выбранный дымник</a></section></div></main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id), canvas=$("canvas"), ctx=canvas.getContext("2d");
+const products=["smoke","smokeMesh","smokeGrille","smokeTrim"];
+const initial=new URLSearchParams(location.search).get("product"); if(products.includes(initial)) $("type").value=initial;
+let angle=.63, elev=.53, pieces=[];
+const clamp=(v,l,h)=>Math.max(l, Math.min(v,h));
+const val=(id)=>{const a=$(id);return clamp(Number(a.value)||Number(a.defaultValue),+a.min,+a.max)};
+const polygon=(p,k=1,kind="metal")=>pieces.push({p,k,kind});
+const line=(a,b,width=1,style="#26323c",bias=0)=>pieces.push({p:[a,b],width,style,bias,kind:"line"});
+function rect(w,d,z){return [[-w/2,-d/2,z],[w/2,-d/2,z],[w/2,d/2,z],[-w/2,d/2,z]]}
+function box(w,d,z,h,factor){const a=rect(w,d,z), b=rect(w,d,z+h);for(let i=0;i<4;i++){const j=(i+1)%4;polygon([a[i],a[j],b[j],b[i]],factor*(i===0? .77:i===1?1.06:i===2?.96:.85));}polygon(b,factor*1.12)}
+function meshFrame(a,b,z0,z1,kind){
+ const v=(t,z)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,z];
+ if(kind==="smokeMesh"){const n=Math.round(Math.hypot(b[0]-a[0],b[1]-a[1])/15); for(let i=0;i<=n;i++)line(v(i/n,z0),v(i/n,z1),.85,"#74818c");for(let z=z0;z<=z1;z+=13)line(v(0,z),v(1,z),.85,"#65717c")}
+ if(kind==="smokeGrille")for(let z=z0+9;z<z1-2;z+=16){polygon([v(0,z),v(1,z),v(1,z+7),v(0,z+7)],.7); line(v(0,z+7),v(1,z+7),1.2,"#939da9")}
+ line(v(0,z0),v(1,z0),2,"#5e6a76");line(v(0,z1),v(1,z1),2,"#5e6a76");
+}
+function stand(x,y,sx,sy){
+ for(let i=0;i<12;i++){
+  const p=t=>[x+sx*29*t*t,y+sy*29*t*t,51+107*t];
+  const a=p(i/12), b=p((i+1)/12), side=[-sy*12,sx*12];
+  const pt=(q,t)=>[q[0]+side[0]*t,q[1]+side[1]*t,q[2]];
+  polygon([pt(a,-1),pt(a,1),pt(b,1),pt(b,-1)],1.06);
+  polygon([pt(a,1),[pt(a,1)[0]+sx*5,pt(a,1)[1]+sy*5,a[2]],[pt(b,1)[0]+sx*5,pt(b,1)[1]+sy*5,b[2]],pt(b,1)],.65);
+  line(pt(a,-1),pt(b,-1),.9,"#d1d8dd");
+ }
+}
+function build(){
+ pieces=[]; const w=val("w"), d=val("d"), rise=val("rise"), over=val("overhang"), kind=$("type").value;
+ box(w+21,d+21,0,9,.86);box(w,d,9,38,1);box(w+8,d+8,47,5,1.12);
+ if(kind==="smokeTrim"){box(w+70,d+70,52,15,.74); const r=rect(w+73,d+73,67); for(let i=0;i<4;i++)line(r[i],r[(i+1)%4],2,"#a4aeb9")}
+ const roofZ=158, ztop=roofZ+rise, a=rect(w+2*over,d+2*over,roofZ), under=rect(w+2*over,d+2*over,roofZ-13);
+ for(let i=0;i<4;i++) {let j=(i+1)%4;polygon([a[i],a[j],under[j],under[i]],.73);line(under[i],under[j],1.45,"#414b53",.3);line(a[i],a[j],1,"#d8dfe5",.4)}
+ if(w>=d){
+  const u=[-(w-d)/2,0,ztop],v=[(w-d)/2,0,ztop];
+  polygon([a[0],a[1],v,u],.90);polygon([a[1],a[2],v],.78);polygon([a[2],a[3],u,v],1.16);polygon([a[3],a[0],u],1.05);
+  for(let i=0;i<4;i++)line(a[i],i===0||i===3?u:v,2.4,"#d4dce4",1);line(u,v,2.6,"#dbe1e6",1);
+ }else{
+  const u=[0,-(d-w)/2,ztop],v=[0,(d-w)/2,ztop];
+  polygon([a[0],a[1],u],.90);polygon([a[1],a[2],v,u],.78);polygon([a[2],a[3],v],1.16);polygon([a[3],a[0],u,v],1.05);
+  for(let i=0;i<4;i++)line(a[i],i<2?u:v,2.4,"#d4dce4",1);line(u,v,2.6,"#dbe1e6",1);
+ }
+ const m=rect(w-28,d-28,0);
+ if(kind==="smokeMesh"||kind==="smokeGrille")for(let i=0;i<4;i++)meshFrame(m[i],m[(i+1)%4],54,141,kind);
+ for(const sx of [-1,1])for(const sy of [-1,1])stand(sx*(w/2-19),sy*(d/2-19),sx,sy);
+ $("open").href="../configurator/?product="+encodeURIComponent(kind);
+}
+function rgb(hex,k){const v=parseInt(hex.slice(1),16);return "rgb("+[v>>16,(v>>8)&255,v&255].map(x=>clamp(Math.round(x*k),0,255)).join(",")+")"}
+function render(){
+ const bounds=canvas.getBoundingClientRect(), ratio=Math.min(2,window.devicePixelRatio||1); const W=bounds.width,H=bounds.height;
+ if(!W||!H)return; if(canvas.width!==Math.round(W*ratio)||canvas.height!==Math.round(H*ratio)){canvas.width=Math.round(W*ratio);canvas.height=Math.round(H*ratio)}
+ ctx.setTransform(ratio,0,0,ratio,0,0);
+ const g=ctx.createRadialGradient(W*.5,H*.42,0,W*.5,H*.5,Math.max(W,H)*.65);g.addColorStop(0,"#36414e");g.addColorStop(1,"#131821");ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+ const color=$("finish").value, zoom=+$("zoom").value/100; 
+const rx=val("w")+val("overhang")*2,ry=val("d")+val("overhang")*2,rz=val("rise")+158;
+ const c=Math.cos(angle),s=Math.sin(angle),cv=Math.cos(elev),sv=Math.sin(elev);
+ const world=([x,y,z])=>{let u=x*c-y*s,v=x*s+y*c;return [u,z*cv+v*sv,z*sv-v*cv]};
+ const silhouette=pieces.flatMap(p=>p.p.map(world));
+ const left=Math.min(...silhouette.map(p=>p[0])),right=Math.max(...silhouette.map(p=>p[0])),bottom=Math.min(...silhouette.map(p=>p[1])),top=Math.max(...silhouette.map(p=>p[1]));
+ const center=[(left+right)*.5,(top+bottom)*.5];
+ const k=Math.min(W*.78/Math.hypot(rx,ry),H*.8/Math.max(top-bottom,rz*.7))*zoom;
+ const project=p=>{const [u,v,z]=world(p);return [W/2+k*(u-center[0]),H*.5-k*(v-center[1]),z]};
+ const shadow=project([0,0,0]);ctx.save();ctx.translate(shadow[0],shadow[1]);ctx.scale(1,.31);const q=ctx.createRadialGradient(0,0,0,0,0,W*.38);q.addColorStop(0,"#03070bbb");q.addColorStop(1,"#03070b00");ctx.fillStyle=q;ctx.beginPath();ctx.arc(0,0,W*.38,0,Math.PI*2);ctx.fill();ctx.restore();
+ const list=pieces.map(p=>{const points=p.p.map(project);return {p,points,D:points.reduce((a,v)=>a+v[2],0)/points.length+(p.bias||0)}}).sort((a,b)=>a.D-b.D);
+ for(const {p,points} of list){ctx.beginPath();ctx.moveTo(points[0][0],points[0][1]);for(const x of points.slice(1))ctx.lineTo(x[0],x[1]);if(p.kind==="line"){ctx.lineWidth=p.width;ctx.strokeStyle=p.style;ctx.stroke();continue}
+  ctx.closePath();const min=Math.min(...points.map(t=>t[1])),max=Math.max(...points.map(t=>t[1]));const fill=ctx.createLinearGradient(0,min,0,max>min?max:min+1);fill.addColorStop(0,rgb(color,p.k*1.12));fill.addColorStop(.24,rgb(color,p.k*1.035));fill.addColorStop(1,rgb(color,p.k*.82));ctx.fillStyle=fill;ctx.fill();ctx.lineWidth=.6;ctx.strokeStyle="#262f39";ctx.stroke();
+ }
+}
+function update(){build();render()}
+for(const id of ["w","d","rise","overhang","type","finish"])$(id).addEventListener("input",update);
+$("zoom").addEventListener("input",render);
+$("left").onclick=()=>{angle-=.23;render()};
+$("right").onclick=()=>{angle+=.23;render()};
+$("reset").onclick=()=>{angle=.63;elev=.53;$("zoom").value=100;render()};
+let drag=null;
+canvas.addEventListener("pointerdown",e=>{drag={id:e.pointerId,x:e.clientX,y:e.clientY};canvas.setPointerCapture(e.pointerId)});
+canvas.addEventListener("pointermove",e=>{if(!drag||drag.id!==e.pointerId)return;angle+=(e.clientX-drag.x)*.012;elev=clamp(elev+(e.clientY-drag.y)*.009,.12,1.24);drag.x=e.clientX;drag.y=e.clientY;render()});
+for(const k of ["pointerup","pointercancel","lostpointercapture"])canvas.addEventListener(k,()=>{drag=null});
+canvas.addEventListener("keydown",e=>{if(!["ArrowUp","ArrowLeft","ArrowRight","ArrowDown"].includes(e.key))return;e.preventDefault();if(e.key==="ArrowLeft")angle-=.18;if(e.key==="ArrowRight")angle+=.18;if(e.key==="ArrowUp")elev=clamp(elev+.12,.12,1.24);if(e.key==="ArrowDown")elev=clamp(elev-.12,.12,1.24);render()});
+new ResizeObserver(render).observe(canvas);update();
+</script></body></html>
+

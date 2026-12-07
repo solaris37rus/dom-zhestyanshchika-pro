@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Выберите изделие из листового металла, укажите размеры и соберите заявку для мастерской.">
+  <title>Конфигуратор · Дом жестянщика</title>
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="catalog.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="wrap bar">
+      <a href="../" class="brand"><img class="demo-logo" src="../logo.svg" alt="">Дом жестянщика</a>
+      <a class="header-label back-home" href="../">На главную</a>
+    </div>
+  </header>
+  <main class="wrap">
+    <header class="intro">
+      <h1>Соберите своё изделие</h1>
+      <p>Выберите деталь из каталога, задайте размеры и соберите черновик заявки. Демо ничего не отправляет.</p>
+    </header>
+    <nav class="stepper" aria-label="Шаги конфигуратора">
+      <button type="button" data-step="1"><span>1</span>Изделие</button>
+      <button type="button" data-step="2" disabled><span>2</span>Размеры</button>
+      <button type="button" data-step="3" disabled><span>3</span>Комплектация</button>
+      <button type="button" data-step="4" disabled><span>4</span>Заявка</button>
+    </nav>
+    <section id="choose" aria-labelledby="catalogTitle">
+      <div class="catalog-head">
+        <h2 tabindex="-1" id="catalogTitle">Выберите изделие</h2>
+        <label class="search"><span>Поиск по каталогу</span><input id="search" type="search" placeholder="Например, дымник или отлив" autocomplete="off"></label>
+      </div>
+      <div id="catalog" class="departments" role="group" aria-label="Разделы каталога"></div>
+      <p id="catalogStatus" role="status" class="hint catalog-status"></p>
+      <div class="catalog-items" id="profiles"></div>
+    </section>
+    <form id="builder" hidden novalidate>
+      <div class="work">
+        <div class="step-content panel">
+          <section id="dimensions" data-panel="2" aria-labelledby="dimensionsTitle" hidden>
+            <h2 tabindex="-1" id="dimensionsTitle">Размеры и количество</h2>
+            <p class="hint" id="dimensionHint"></p>
+            <div class="presets" id="sizePresets" role="group" aria-label="Типовые размеры" hidden></div>
+            <div class="fields" id="sides"></div>
+            <div class="fields base-fields">
+              <label id="lengthLabel">Длина детали, мм<input id="length" type="number" min="1" max="12000" step="any" value="2000" required></label>
+              <label><span id="qtyLabel">Количество, шт.</span><input id="qty" type="number" min="1" max="10000" value="1" required></label>
+            </div>
+            <details id="angleDetails" hidden><summary>Углы сгиба</summary><div id="angles" class="fields"></div></details>
+          </section>
+          <section id="options" data-panel="3" aria-labelledby="optionsTitle" hidden>
+            <h2 tabindex="-1" id="optionsTitle">Комплектация</h2>
+            <p class="hint" id="optionHint"></p>
+            <div class="fields base-fields" id="capFinish" hidden>
+              <label><span class="color-label"><i id="capChip" aria-hidden="true"></i>Цвет колпака</span><select id="capColor"></select></label>
+              <label id="capCustomLabel" hidden>Название цвета или код<input id="capCustomColor" maxlength="60" placeholder="Например, RAL 5005"></label>
+            </div>
+            <div class="fields base-fields" id="finishPanel" hidden>
+              <label>Материал<select id="material"><option value="galv">Оцинкованная сталь</option><option value="paint" selected>Сталь с полимерным покрытием</option><option value="inox">Нержавеющая сталь</option><option value="alu">Алюминий</option></select></label>
+              <label>Толщина, мм<select id="thick"><option value="0.45">0,45</option><option value="0.50" selected>0,50</option><option value="0.55">0,55</option></select></label>
+              <label class="coated"><span class="color-label"><i id="finishChip" aria-hidden="true"></i>Цвет покрытия</span><select id="color"><option value="#647482">RAL 7024 · Графитовый</option><option value="#496e52">RAL 6005 · Зелёный</option><option value="#28579c">RAL 5005 · Синий</option><option value="#654a40">RAL 8017 · Коричневый</option><option value="#46352c">RR32 · Тёмно-коричневый</option><option value="#964753">RAL 3005 · Винный</option><option value="#f0f0eb">RAL 9003 · Белый</option><option value="#171717">RAL 9005 · Чёрный</option><option value="#f8c217">RAL 1023 · Жёлтый</option><option value="custom">Другой цвет</option></select></label>
+              <label class="coated">Сторона покрытия<select id="coating"><option value="outside">Лицевая</option><option value="inside">Обратная</option><option value="both">Обе стороны</option></select></label>
+              <label id="customColorLabel" hidden>Название цвета или код<input id="customColor" maxlength="60" placeholder="Например, RAL 5005"></label>
+            </div>
+            <div class="base-fields" id="extrasBlock" hidden>
+              <h3>Дополнительные детали</h3>
+              <p class="hint">Размер подбирается по основной детали. Укажите количество на весь заказ.</p>
+              <div id="extras" class="extras"></div>
+            </div>
+            <div class="base-fields" id="supplyOptions" hidden><label>Артикул или марка, если известны<input id="article" maxlength="100"></label></div>
+            <div class="base-fields" id="orderAttachment" hidden>
+              <label class="upload" for="file"><b>Прикрепить свой чертёж, эскиз или фото</b><span>PDF, DOCX, DXF, DWG, PNG, JPG, WEBP · до 10 МБ</span><input id="file" type="file" accept=".pdf,.docx,.dxf,.dwg,.png,.jpg,.jpeg,.webp"></label>
+              <p class="hint" id="fileStatus" role="status"></p>
+              <button hidden id="removeFile" type="button" class="text-btn">Убрать файл</button>
+            </div>
+          </section>
+          <section id="order" data-panel="4" aria-labelledby="orderTitle" hidden>
+            <h2 tabindex="-1" id="orderTitle">Контакты и заявка</h2>
+            <p class="hint">Проверьте конфигурацию и при желании добавьте тестовый контакт. Данные не отправляются.</p>
+            <div class="fields base-fields">
+              <label>Ваше имя<input id="customer" autocomplete="name" maxlength="100" placeholder="Имя"></label>
+              <label>Телефон или почта<input id="contact" maxlength="150" placeholder="Необязательно для демо"></label>
+            </div>
+            <label class="base-fields">Комментарий<textarea id="comments" rows="3" maxlength="2000" placeholder="Сроки, доставка или дополнительные требования"></textarea></label>
+          </section>
+          <p id="stepError" class="error" role="alert" hidden></p>
+          <div class="actions wizard-actions">
+            <button type="button" class="secondary" id="back">Назад</button>
+            <button type="button" class="cta" id="next">К комплектации <span aria-hidden="true">→</span></button>
+            <button type="submit" class="cta" id="prepare" hidden>Посмотреть черновик</button>
+          </div>
+        </div>
+        <aside class="panel recap" aria-labelledby="recapTitle">
+          <p id="recapTitle" class="recap-label">Ваше изделие</p>
+          <h2 id="recapName"></h2>
+          <p id="recapCategory" class="hint"></p>
+          <div id="recapImage" class="recap-image"></div>
+          <dl id="recapRows"></dl>
+          <div id="recapActions" class="recap-actions" hidden>
+            <button type="button" class="text-btn" data-edit="2">Изменить размеры</button>
+            <button type="button" class="text-btn" data-edit="3">Изменить комплектацию</button>
+          </div>
+          <p class="recap-price"><strong>Стоимость по запросу</strong><span>Мастерская рассчитает её по заявке.</span></p>
+        </aside>
+      </div>
+    </form>
+    <footer>Дом жестянщика · Демонстрационная версия</footer>
+  </main>
+  <dialog id="letter">
+    <h2>Письмо для мастерской</h2>
+    <p class="hint" id="letterHint"></p><pre id="letterBody"></pre>
+    <div class="actions">
+      <button class="cta" id="saveLetter" type="button" hidden>Скачать черновик .eml</button>
+      <button type="button" class="text-btn" id="closeLetter">Закрыть</button>
+    </div>
+    <p class="hint" id="letterStatus" role="status"></p>
+  </dialog>
+</body>
+</html>

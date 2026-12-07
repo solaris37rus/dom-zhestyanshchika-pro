@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="description" content="Демонстрационный быстрый запрос на изготовление детали.">
+<title>Быстрый расчёт • Дом жестянщика</title>
+<style>
+:root{color-scheme:dark;--black:#171714;--panel:#22221c;--yellow:#ffd326;--cream:#fffaf0;--muted:#c5c0ae;--line:#4c493b;font:100%/1.5 system-ui,sans-serif}
+*,*::before,*::after{box-sizing:border-box}body{margin:0;color:var(--cream);background:var(--black)}button,input,select{font:inherit}a{color:inherit}button{cursor:pointer}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:3px}input:focus-visible,select:focus-visible{outline-color:var(--yellow)}[hidden]{display:none!important}.frame{width:min(1100px,calc(100% - 2.5rem));margin-inline:auto}
+.top{border-bottom:1px solid var(--line);background:#12120e}.top .frame{min-height:4rem;display:flex;align-items:center;justify-content:space-between;gap:12px}.brand{display:flex;align-items:center;gap:.55rem;text-decoration:none;font-size:.97rem;font-weight:850}.brand img{width:3.2rem;height:2.55rem;object-fit:contain}.home{font-size:.875rem;text-underline-offset:.25em}.home:hover{color:var(--yellow)}
+.band{color:#14130e;background-color:var(--yellow);background-image:linear-gradient(90deg,rgba(0,0,0,.065) 1px,transparent 1px),linear-gradient(rgba(0,0,0,.065) 1px,transparent 1px);background-size:28px 28px;border-bottom:1px solid #f3d16e;padding:clamp(2rem,6vw,4.35rem) 0}
+.marker{display:inline-flex;align-items:center;gap:.6rem;margin:0;font-size:.82rem;font-weight:850;letter-spacing:.13em;text-transform:uppercase}.marker::before{content:"";width:.76rem;height:.76rem;background:#1a190f;transform:rotate(45deg)}h1{font-size:clamp(2.15rem,6.6vw,5.25rem);max-width:16ch;margin:.2rem 0 .45rem;line-height:.96;letter-spacing:-.07em;font-weight:900}p{margin:.5rem 0}.band p:last-child{max-width:36rem;font-size:clamp(1rem,2.4vw,1.25rem);font-weight:550}
+.composition{display:grid;grid-template-columns:1.05fr .95fr;gap:clamp(1rem,3vw,2rem);align-items:start;padding-block:clamp(1.4rem,4vw,3rem)}.card{padding:clamp(1.15rem,3vw,2rem);border:1px solid var(--line);border-radius:.5rem;background:var(--panel)}h2{font-size:clamp(1.4rem,3vw,1.8rem);line-height:1.1;letter-spacing:-.04em;margin:0 0 .65rem}.soft,.hint{color:var(--muted);font-size:.89rem}.hint{margin:.4rem 0 0;min-height:1.35rem}.form-row{margin-top:1.02rem}.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.9rem}.field{display:block;min-width:0;font-weight:700;font-size:.92rem}.field input,.field select{background:#161613;color:var(--cream);width:100%;min-height:2.8rem;border:1px solid #5b584a;border-radius:.32rem;padding:.53rem .65rem;margin-top:.32rem}.field select{max-width:100%;text-overflow:ellipsis}.field input::placeholder{color:#aaa697}.field select:disabled{opacity:.6}.choice{margin-top:.65rem}
+.preview{overflow:hidden;padding:0}.preview-header,.summary{padding:1.25rem clamp(1.08rem,3vw,1.6rem)}.preview-header .marker{color:var(--yellow);font-size:.74rem}.preview-header .marker::before{background:var(--yellow);width:.5rem;height:.5rem}.preview h2{margin:.55rem 0 0}.photo{min-height:clamp(8rem,21vw,14rem);margin-inline:1.25rem;display:grid;place-items:center;overflow:hidden;border:1px dashed #716c54;border-radius:.35rem;background:#181812 radial-gradient(ellipse at center,#383425 0,transparent 70%)}.photo img{width:100%;height:clamp(9rem,22vw,15rem);object-fit:contain;background:#f7f5eb}.photo-note{color:var(--muted);font-size:.78rem;margin:.5rem 1.25rem 0}.photo svg{width:65%;height:8.5rem;stroke:#e2bf3b;stroke-width:1.4;fill:none}.summary dl{margin:0}.summary dl div{display:grid;grid-template-columns:minmax(5.5rem,1fr) minmax(0,1.4fr);gap:.65rem;padding:.55rem 0;border-bottom:1px solid var(--line)}.summary dd{margin:0;font-weight:750;text-align:right;overflow-wrap:anywhere}.summary dt{color:var(--muted)}.summary-note{margin-top:.8rem;color:var(--muted);font-size:.87rem}.summary a{font-size:.87rem;color:var(--yellow);text-underline-offset:.2em}
+.actions{display:flex;flex-wrap:wrap;gap:.55rem;margin-top:1rem}.btn{display:inline-flex;justify-content:center;align-items:center;text-align:center;padding:.68rem .9rem;border:1px solid var(--yellow);border-radius:.32rem;font-size:.94rem;font-weight:800;text-decoration:none;min-height:2.8rem;white-space:normal}.btn.primary{background:var(--yellow);color:#171409}.btn.secondary{background:transparent;color:var(--yellow)}.btn:hover{filter:brightness(.91)}.status{color:var(--muted);min-height:1.4em;font-size:.85rem}
+footer{border-top:1px solid var(--line);padding-block:1.25rem;color:var(--muted);font-size:.9rem}footer .frame{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+@media(max-width:750px){.composition{grid-template-columns:1fr}}
+@media(max-width:385px){.frame{width:calc(100% - 1.3rem)}.top .frame{min-height:3.7rem}.brand img{width:2.15rem}.brand{font-size:.83rem}.home{font-size:.79rem}.actions .btn{width:100%}.cols{gap:.65rem}}
+</style>
+</head>
+<body>
+<header class="top"><div class="frame"><a class="brand" href="../"><img alt="" src="../logo.svg">Дом жестянщика</a><a class="home" href="../">Все варианты</a></div></header>
+<main>
+<section class="band"><div class="frame"><p class="marker">Вариант 01 / Быстрый расчёт</p><h1>Одна деталь.<br>Один запрос.</h1><p>Найдите изделие, укажите габариты и подготовьте запрос на стоимость. Всё на одном экране.</p></div></section>
+<div class="frame composition">
+<form class="card" id="quote">
+<h2>Что нужно изготовить?</h2>
+<p class="soft">Укажите нужный размер в миллиметрах, не размер коробки или упаковки.</p>
+<div class="form-row"><label class="field" for="find">Поиск по каталогу<input id="find" type="search" placeholder="Например, дымник или RAL 7024" autocomplete="off"></label>
+<label class="field choice" for="item">Изделие<select id="item" required></select></label><p class="hint" id="results" role="status"></p></div>
+<div class="form-row cols"><label class="field" for="width">Ширина, мм<input id="width" type="number" min="1" max="20000" step="1" placeholder="390" required inputmode="numeric"></label>
+<label class="field" for="depth">Второй размер, мм<input id="depth" type="number" min="1" max="20000" step="1" placeholder="390" required inputmode="numeric"></label></div>
+<div class="form-row cols"><label class="field" for="color">Покрытие<select id="color"><option>Оцинковка</option><option>RAL 7024 — графитовый</option><option>RAL 8017 — шоколадный</option><option>RAL 6005 — зелёный</option><option>RAL 3005 — бордовый</option><option>RAL 9003 — белый</option><option value="custom">Свой цвет</option></select></label>
+<label class="field" for="qty">Количество, шт.<input id="qty" type="number" inputmode="numeric" min="1" max="10000" value="1" required></label></div>
+<label class="field form-row" for="custom" id="custom-field" hidden>Название цвета или код<input id="custom" maxlength="60" placeholder="Например, RR32"></label>
+<div class="actions"><button class="btn primary" type="submit" value="mail">Открыть почту</button><button class="btn secondary" type="submit" value="download">Скачать черновик</button></div>
+<p class="hint">Форма ничего не отправляет сама. Письмо можно проверить в своём почтовом приложении.</p>
+<div class="status" id="status" aria-live="polite"></div>
+</form>
+<aside class="card preview" aria-labelledby="selected">
+<div class="preview-header"><p class="marker">Ваши параметры</p><h2 id="selected">Выберите изделие</h2></div>
+<div class="photo">
+<img id="picture" alt="" referrerpolicy="no-referrer" hidden>
+<svg id="scheme" viewBox="0 0 240 104" aria-hidden="true"><path d="M75 26l66-9 37 26-65 10-38-27zM75 26v28l38 31 65-10V43m-65 10v32M64 28v30m-4-29h8m-8 29h8M113 93l65-10m-63 7l-4 4 5 2m64-16l3 2-4 5" /><path d="M90 37l66-9" stroke-dasharray="4 4"/></svg>
+</div>
+<p class="photo-note" id="photo-note">Схема условная, не чертёж изделия.</p>
+<div class="summary"><dl><div><dt>Габариты</dt><dd id="out-size">—</dd></div><div><dt>Покрытие</dt><dd id="out-color">Оцинковка</dd></div><div><dt>Количество</dt><dd id="out-qty">1 шт.</dd></div></dl><p class="summary-note"><strong>Цена по запросу.</strong> Мастерская подтвердит возможность изготовления и стоимость.</p><a id="origin" hidden target="_blank" rel="noopener noreferrer">Карточка в оригинальном каталоге</a></div>
+</aside>
+</div>
+</main>
+<footer><div class="frame"><span>Дом жестянщика · демонстрационная версия</span><a href="mailto:dom-zhestyanshchika@mail.ru">dom-zhestyanshchika@mail.ru</a></div></footer>
+<script>
+"use strict";
+const by = id => document.getElementById(id);
+const form=by("quote"), finder=by("find"), item=by("item"), color=by("color"), custom=by("custom"), width=by("width"), depth=by("depth"), qty=by("qty");
+const image=by("picture"), scheme=by("scheme"), note=by("photo-note"), origin=by("origin"), status=by("status");
+const basicNames=["Дымник с сеткой","Дымник простой","Оконный отлив","Колпак на столб"];
+const requested=new URLSearchParams(location.search).get("product")?.trim().slice(0,500)??"";
+const normalize = x => String(x??"").toLocaleLowerCase("ru").replace(/ё/g,"е").replace(/[^a-zа-я0-9]+/g," ").trim().replace(/ +/g," ");
+let goods=[], chosen="", catalogReady=false, picturePath="";
+function safeLink(value){try{if(typeof value!=="string"||!value)return "";const u=new URL(value,location.href);return ["https:","http:"].includes(u.protocol)?u.href:"";}catch{return "";}}
+function filterCatalog(){
+ const tokens=normalize(finder.value).split(" ").filter(Boolean);
+ const result=goods.filter(row=>tokens.every(token=>row.search.includes(token)));
+ const fragment=document.createDocumentFragment();
+ fragment.append(new Option(result.length ? "Выберите из списка" : "Нет совпадений",""));
+ for(const row of result)fragment.append(new Option(row.name,row.id));
+ item.replaceChildren(fragment);
+ if(result.some(row=>row.id===chosen))item.value=chosen;else {chosen="";item.value="";}
+ item.disabled=!result.length;
+ const suffix=catalogReady?"":" · базовые позиции";
+ by("results").textContent=result.length ? "Найдено: "+result.length+suffix : "Ничего не найдено. Попробуйте другое название.";
+ render();
+}
+function cover(){return color.value==="custom"?custom.value.trim():color.value;}
+function product(){return goods.find(row=>row.id===item.value);}
+function imageFallback(){image.hidden=true;scheme.hidden=false;note.textContent="Схема условная, не чертёж изделия.";}
+image.addEventListener("load",()=>{if(!picturePath)return;image.hidden=false;scheme.hidden=true;note.textContent="Фото из оригинального каталога. Цвет на экране ориентировочный.";});
+image.addEventListener("error",imageFallback);
+function render(){
+ const row=product();const name=row?.name??"Выберите изделие";
+ by("selected").textContent=name;
+ by("out-size").textContent=width.value&&depth.value?width.value+" × "+depth.value+" мм":"—";
+ by("out-color").textContent=cover()||"Укажите цвет";
+ by("out-qty").textContent=qty.value?qty.value+" шт.":"—";
+ const url=safeLink(row?.url);
+ if(url){origin.href=url;origin.hidden=false;}else{origin.removeAttribute("href");origin.hidden=true;}
+ const next=safeLink(row?.image);
+ if(next!==picturePath){picturePath=next;imageFallback();if(next){image.alt=name;image.src=next;}else{image.removeAttribute("src");image.alt="";}}
+}
+function initialize(rows, preservedName=""){
+ goods=rows.filter(row=>typeof row?.name==="string"&&row.name.trim()).map((row,idx)=>({
+  name:row.name.trim(), id:String(idx+1), url:row.url, image:row.image,
+  search:normalize([row.name,row.category,row.group,row.model].filter(value=>typeof value==="string").join(" "))
+ }));
+ if(!goods.length){catalogReady=false;return initialize(basicNames.map(name=>({name})));}
+ const desired=preservedName||requested;
+ chosen="";
+ if(desired){
+  const found=goods.find(row=>normalize(row.name)===normalize(desired));
+  if(found)chosen=found.id;
+  else if(!finder.value&&catalogReady)finder.value=desired;
+ }
+ filterCatalog();
+}
+finder.addEventListener("input",filterCatalog);
+item.addEventListener("change",()=>{chosen=item.value;render();});
+form.addEventListener("input",render);
+color.addEventListener("change",()=>{
+ const own=color.value==="custom";by("custom-field").hidden=!own;custom.required=own;render();
+});
+function draft(name, w, d, finish, count, source){
+ const lines=["Здравствуйте! Прошу рассчитать стоимость изготовления детали.","","Изделие: "+name,"Габариты: "+w+" × "+d+" мм","Покрытие: "+finish,"Количество: "+count+" шт."];
+ if(source)lines.push("Карточка: "+source);return lines.join("\r\n");
+}
+form.addEventListener("submit",event=>{
+ event.preventDefault();
+ const selected=product();
+ if(!selected){status.textContent="Сначала выберите изделие из списка.";finder.focus();return;}
+ if(color.value==="custom"&&!cover()){status.textContent="Укажите название цвета или код.";custom.focus();return;}
+ const body=draft(selected.name,width.value,depth.value,cover(),qty.value,safeLink(selected.url));
+ if(event.submitter?.value==="download"){
+  const href=URL.createObjectURL(new Blob(["\uFEFF"+body],{type:"text/plain;charset=utf-8"}));
+  const link=document.createElement("a");link.download="dom-zhestyanshchika-zapros.txt";link.href=href;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(href),3000);
+  status.textContent="Черновик подготовлен к скачиванию.";
+ }else{
+  status.textContent="Проверьте письмо в почтовом приложении. Если оно не открылось, скачайте черновик.";
+  location.href="mailto:dom-zhestyanshchika@mail.ru?subject="+encodeURIComponent("Запрос стоимости: "+selected.name)+"&body="+encodeURIComponent(body);
+ }
+});
+initialize(basicNames.map(name=>({name})));
+fetch("../inventory.json",{credentials:"same-origin"}).then(response=>{if(!response.ok)throw Error();return response.json();}).then(rows=>{
+ if(!Array.isArray(rows)||!rows.length)throw Error();
+ const prior=product()?.name;
+ catalogReady=true;initialize(rows,prior);
+}).catch(()=>{});
+</script>
+</body>
+</html>
