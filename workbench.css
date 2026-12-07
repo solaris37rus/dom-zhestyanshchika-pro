@@ -46,6 +46,7 @@ label{display:grid;gap:5px;font-weight:650;min-width:0}
 .tile{flex:1;display:grid;justify-items:center;align-content:start;gap:3px;background:transparent;border:0;text-align:center;line-height:1.2;font-size:12px;padding:5px;overflow-wrap:anywhere}
 .tile img{width:100%;height:52px;object-fit:contain}
 .tile small{font-size:10px;color:#4a5448}
+.tile .tile-detail{font-size:10px;line-height:1.25;text-wrap:balance}
 .quick-add{min-height:30px;font-size:11px;padding:4px;margin:0 4px 4px}
 .filter-tools{display:grid;grid-template-columns:1.2fr .85fr 1fr;gap:7px;margin-bottom:7px}
 #result-count{margin-bottom:7px}

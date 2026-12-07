@@ -89,25 +89,17 @@ function hip(body,seams,w,d,y,h){
  }
  if(ridged){bar(seams,shift(A,1.45),shift(B,1.45),5,1.4);bar(seams,shift(A,2.9),shift(B,2.9),1.3,1.8);}
 }
-function bracket(body,trim,fast,corner,y0,y1,outward=norm([Math.sign(corner[0]),0,Math.sign(corner[2])])){
- const side=cross(Y,outward);
- const width=42, steps=21, sag=(y1-y0)*.32;
- const p=t=>add(rest(corner,y0+(y1-y0)*t),mul(outward,(-.10*t+.53*t*t+.48*t*t*t)*sag));
- const E=(a,t,h)=>add(add(a,mul(side,width*t)),mul(outward,h));
- const points=Array.from({length:steps+1},(_,i)=>p(i/steps));
- const I=verts(body,points.flatMap(a=>[E(a,-.5,0),E(a,.5,0),E(a,.5,-1.05),E(a,-.5,-1.05)]));
- cap(body,I,4,true);cap(body,I+4*steps,4);
- for(let k=0;k<steps;k++)for(const [i,j] of edges(4)){
-  const a=I+4*k,b=a+4;body.i.push(a+i,a+j,b+j,a+i,b+j,b+i);
+function straightSupports(part,fast,w,d,y0,y1){
+ const outline=rectangle(w-22,d-22,y0),foot=24,leg=26,flange=15;
+ for(const [i,j] of edges(4)){
+  const a=outline[i],b=outline[j],t=norm(sub(b,a)),n=cross(t,Y);
+  const p=add(add(a,mul(t,4)),mul(n,2));
+  const q=add(p,mul(t,leg)),u=sub(p,mul(n,flange));
+  panel(part,[p,q,rest(q,y1),rest(p,y1)],1.05);
+  panel(part,[u,p,rest(p,y1),rest(u,y1)],1.05);
+  panel(part,[p,q,sub(q,mul(n,foot)),sub(p,mul(n,foot))],1.05);
+  screw(fast,sub(mix(p,q,.5),mul(n,foot*.7)),2.1);
  }
- for(let i=0;i<steps;i++){
-  const a=points[i],b=points[i+1];
-  panel(trim,[E(a,.5,0),E(a,.5,3.8),E(b,.5,3.8),E(b,.5,0)],.82);
-  panel(trim,[E(a,-.5,3.8),E(a,-.5,0),E(b,-.5,0),E(b,-.5,3.8)],.82);
- }
- const anchor=p(.033); const a=add(anchor,mul(side,-17)),b=add(anchor,mul(side,17)); 
- bar(body,shift(a,-.1),shift(b,-.1),31,1.4);
- screw(fast,add(anchor,mul(side,9)),2);screw(fast,add(anchor,mul(side,-9)),2);
 }
 function visibleFasteners(part,w,d,y,number=2){
  const outline=rectangle(w,d,y);
@@ -163,35 +155,53 @@ function tieredCap(part,details,inner,fast,w,d,count){
  visibleFasteners(fast,w+30,d+30,capY-14);
  return {family:"fence-tiered-cap",parts:centered([part,...sections,details,inner,fast]),datum:rectangle(w,d,bottom)};
 }
-function frame(body,minor,internal,w,d,y0,y1,type,fast){
+function meshFrame(frame,mesh,fast,w,d,y0,y1){
  const edge=rectangle(w,d,y0);
  for(const [a,b] of edges(edge.length)){
   const p=edge[a],q=edge[b],along=norm(sub(q,p)),outside=cross(along,Y);
   const pts=(u,y,v=0)=>add(rest(mix(p,q,u),y),mul(outside,v));
   const len=Math.hypot(...sub(q,p));
-  const visible=type==="mesh"?17:8;
-  for(const z of [y0,y1])bar(minor,pts(0,z),pts(1,z),7,visible);
-  for(const z of [0,1])bar(minor,pts(z,y0),pts(z,y1),visible,7,outside);
-  if(fast)for(const y of [y0,y1])for(const t of [.09,.5,.91]){
+  for(const y of [y0,y1])bar(frame,pts(0,y),pts(1,y),7,17);
+  for(const z of [0,1])bar(frame,pts(z,y0),pts(z,y1),17,7,outside);
+  for(const y of [y0,y1])for(const t of [.09,.5,.91]){
    const center=pts(t,y,3.55);
    wire(fast,center,add(center,mul(outside,1.1)),1.9,8);
   }
-  if(type==="mesh"){
-   const H=y1-y0, pitch=12;
-   // Two independent families of diagonal wires, clipped to the opening.
-   for(const direction of [-1,1]) for(let intercept=-H+2;intercept<len+H-2;intercept+=pitch){
-    const from=Math.max(0,direction>0?-intercept:intercept-len);
-    const to=Math.min(H,direction>0?len-intercept:intercept);
-    if(to-from>2)wire(internal,pts((intercept+from*direction)/len,y0+from,direction*.60),pts((intercept+to*direction)/len,y0+to,direction*.60),.77,5);
-   }
-  }else if(type==="grille"){
-   const n=Math.max(3,Math.floor((y1-y0)/20));
-   for(let i=0;i<n;i++){
-    const y=y0+12+i*(y1-y0-21)/(n-1);
-    panel(body,[pts(0,y,-3),pts(1,y,-3),pts(1,y+8,11),pts(0,y+8,11)],1.05);
-    bar(minor,pts(0,y+8,11),pts(1,y+8,11),3,2);
+  const H=y1-y0, pitch=12;
+  for(const direction of [-1,1]) for(let intercept=-H+2;intercept<len+H-2;intercept+=pitch){
+   const from=Math.max(0,direction>0?-intercept:intercept-len);
+   const to=Math.min(H,direction>0?len-intercept:intercept);
+   if(to-from>2)wire(mesh,pts((intercept+from*direction)/len,y0+from,direction*.60),pts((intercept+to*direction)/len,y0+to,direction*.60),.77,5);
+  }
+ }
+}
+function louvrePanels(body,frame,blades,w,d,y0,y1){
+ const outline=rectangle(w,d,y0), edgeWidth=16, pitch=23;
+ for(const [a,b] of edges(4)){
+  const p=outline[a],q=outline[b],v=sub(q,p),along=norm(v),out=cross(along,Y);
+  const len=Math.hypot(...v);
+  const at=(x,y,z)=>add(add(rest(p,y),mul(along,x)),mul(out,z));
+  ringSide(frame,at,len,y0,y1,edgeWidth);
+  const count=Math.max(1,Math.floor((y1-y0-2*edgeWidth)/pitch));
+  const first=(y0+y1-(count-1)*pitch)/2;
+  for(let index=0;index<count;index++){
+   const y=first+index*pitch;
+   const profile=[[-10,-9],[-7,-9],[4,9],[8,9]];
+   for(let i=1;i<profile.length;i++){
+    const [py,pz]=profile[i-1],[ny,nz]=profile[i];
+    panel(blades,[at(edgeWidth-2,y+py,pz),at(len-edgeWidth+2,y+py,pz),at(len-edgeWidth+2,y+ny,nz),at(edgeWidth-2,y+ny,nz)],1.05);
    }
   }
+  for(const x of [edgeWidth*.46,len-edgeWidth*.46]){
+   panel(body,[at(x, y0, 0),at(x+4,y0,0),at(x+4,y1,0),at(x,y1,0)],.85);
+  }
+ }
+}
+function ringSide(part,at,len,y0,y1,rail){
+ for(const y of [y0+rail/2,y1-rail/2])bar(part,at(0,y,9),at(len,y,9),11,rail);
+ for(const x of [rail/2,len-rail/2]){
+  panel(part,[at(x-rail/2,y0,14),at(x+rail/2,y0,14),at(x+rail/2,y1,14),at(x-rail/2,y1,14)],1);
+  panel(part,[at(x-rail/2,y0,14),at(x-rail/2,y0,1),at(x-rail/2,y1,1),at(x-rail/2,y1,14)],1);
  }
 }
 function centered(parts){
@@ -247,7 +257,8 @@ export function chimney(p){
    family="fence-post-cap";
   }
  }else if(isChimney&&/дымник|dyimnik|smoke/.test(s)){
-  const type=/smokemesh|сетк|setkoj/.test(s)?"mesh":/smokegrille|реш[её]тк|reshet/.test(s)?"grille":/smoketrim|нащельн|nashheln/.test(s)?"trim":"open";
+  const type=({smoke:"open",smokeMesh:"mesh",smokeGrille:"grille",smokeTrim:"trim"})[p.model];
+  if(!type)return null;
   const height=field("height",125),base=60,roof=base+height+13,over=field("overhang",54),hh=field("rise",110);
   if(type==="mesh"){
    ring(part,w+112,d+112,0,w+12,d+12,14,1);
@@ -261,29 +272,48 @@ export function chimney(p){
   }
   ring(part,w,d,base-4,w-19,d-19,base,1.05);ring(inner,w-19,d-19,base,w-19,d-19,base-8,.9);
   datum=rectangle(w,d,base-4);
+  const components={};
   if(type==="trim"){
-   ring(part,w+72,d+72,31,w+8,d+8,base-7,.95);
-   ring(details,w+72,d+72,31,w+59,d+59,24,1.1);
+   const flashing=create(color,metal,rough);
+   flashing.sheet=part.sheet;
+   ring(flashing,w+85,d+85,10,w+91,d+91,14,.9);
+   ring(flashing,w+91,d+91,14,w+91,d+91,base+3,1.05);
+   ring(flashing,w+91,d+91,base+3,w+19,d+19,base+17,1.05);
+   ring(flashing,w+19,d+19,base+17,w+19,d+19,base+10,.9);
+   visibleFasteners(hardware,w+91,d+91,base-10);
+   components.flashing=flashing;
   }
   hip(part,details,w+over*2,d+over*2,roof,hh);
   if(type==="mesh"){
-   frame(part,part,wireMat,w-24,d-24,base+9,roof-23,type,hardware);
+   const meshRails=create(color,metal,rough);
+   const supports=create(color,metal,rough);
+   supports.sheet=part.sheet;
+   meshFrame(meshRails,wireMat,hardware,w-24,d-24,base+9,roof-23);
+   components.meshRails=meshRails;
+   components.mesh=wireMat;
+   components.curvedSupports=supports;
    visibleFasteners(hardware,w+over*2,d+over*2,roof-8,3);
    const offset=Math.min(8.5,over/3);
    const corners=rectangle(w+offset*2,d+offset*2,base);
    for(const [a,b] of edges(4)){
     const c=corners[a],e=corners[b],outward=cross(norm(sub(e,c)),Y);
-    for(const t of [.22,.78])archedSupport(part,hardware,mix(c,e,t),outward,base-4,roof-10,Math.max(1,over-offset-1.5));
+    for(const t of [.22,.78])archedSupport(supports,hardware,mix(c,e,t),outward,base-4,roof-10,Math.max(1,over-offset-1.5));
    }
-  }else if(type==="grille"){
-   frame(part,inner,wireMat,w-32,d-32,base+6,roof-23,type);
-   const corners=rectangle(w+12,d+12,base);
-   for(const [a,b] of edges(4)){
-    const c=corners[a],d1=corners[b],outward=cross(norm(sub(d1,c)),Y);
-    for(const t of [.22,.78])bracket(part,details,hardware,mix(c,d1,t),base-20,roof-7,outward);
+  }else{
+   const supports=create(color,metal,rough);
+   supports.sheet=part.sheet;
+   straightSupports(supports,hardware,w,d,base,roof-7);
+   components.straightSupports=supports;
+   if(type==="grille"){
+    const frames=create(color,metal,.43),blades=create(color,metal,.56);
+    frames.sheet=part.sheet;blades.sheet=part.sheet;
+    louvrePanels(part,frames,blades,w-22,d-22,base+2,roof-13);
+    components.louvreFrame=frames;
+    components.louvres=blades;
    }
-  }else for(const a of rectangle(w-34,d-34,base))bracket(part,details,hardware,a,base+1,roof-7);
-  family="chimney-cap-"+type;
+  }
+  for(const [role,component] of Object.entries(components))component.role=role;
+  return {family:"chimney-cap-"+type,parts:centered([part,details,inner,hardware,...Object.values(components)]),datum};
  }else if(isChimney&&/кожух|kozhux/.test(s)){
   const H=field("height",380), ornament=/deco|фигур/.test(s), standing=/seam|фальц/.test(s);
   ring(part,w,d,0,w,d,H-20,1.1);ring(details,w+20,d+20,0,w,d,11,.9);

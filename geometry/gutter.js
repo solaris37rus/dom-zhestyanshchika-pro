@@ -66,8 +66,8 @@ function gutterChannel(p,color){
  const returnLeg=extrudedProfile([[[0,-r],[0,-r+.68]],[[5.1,-r],[5.1,-r+.68]],[[7.5,-r+1.8],[7,-r+2.35]]],L,color);
  return [body,...rolls,returnLeg];
 }
-function rectangularHole(cx,cy,z,dx,dy,rad,color){
- const S=32,T=1.6;
+function rectangularHole(cx,cy,z,dx,dy,rad,color,T=1.6){
+ const S=32;
  return shell(1,S,(row,j,face)=>{
   const t=TAU*j/S+Math.PI/4,C=Math.cos(t),Sn=Math.sin(t);
   const R=face?rad:1/Math.max(Math.abs(C)/dx,Math.abs(Sn)/dy);
@@ -75,8 +75,8 @@ function rectangularHole(cx,cy,z,dx,dy,rad,color){
  },{closed:true,color,rough:.42});
 }
 function shortHook(p,color){
- const diameter=+(p.name||"").match(/(\d+)\s*мм/i)?.[1]||value(p,"diameter",125);
- const r=diameter*.53,depth=r*1.02,C=value(p,"depth",diameter*.35);
+ const diameter=p.params?.diameter??(+(p.name||"").match(/(\d+)\s*мм/i)?.[1]||value(p,"diameter",125));
+ const r=diameter*.53,depth=r*1.02,C=value(p,"depth",diameter*.35),sheet=p.thickness;
  const path=[
   [41,-r+2,.16,.987],[36,-r+.6,.12,.993],[28,-r,.02,1],[19,-r,0,1],[8,-r,0,1]
  ];
@@ -95,13 +95,13 @@ function shortHook(p,color){
    const x=(row/14-.5)*C,q=path[j];
    const edge=Math.abs(x)/(C/2);
    const stamp=(edge>.6?(edge-.6)*2.1:0)*((j>4&&j<45)?1:0);
-   const d=(f?2.45:0)+stamp;
+   const d=(f?(sheet??2.45):0)+stamp;
    return [x,q[0]+q[2]*d,q[1]+q[3]*d];
  },{reverse:true,color,rough:.39});
  // Through holes in the two mounting ears, not paint/texture dots.
  const holes=[];
  for(const a of [-1,1])for(const y of [15.1,31.3]){
-   holes.push(rectangularHole(a*(C/2+4.4),y,-r-.6,4.55,8.15,2.4,color));
+   holes.push(rectangularHole(a*(C/2+4.4),y,-r-.6,4.55,8.15,2.4,color,sheet));
  }
  return [strap,...holes];
 }

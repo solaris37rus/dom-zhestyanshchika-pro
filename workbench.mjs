@@ -1,9 +1,10 @@
-import {paints, meshFor, defaultValues} from './workbench-mesh.mjs';
-import {createViewer} from './viewer.mjs';
+import {paints, meshFor, defaultValues} from './workbench-mesh.mjs?v=workbench-20261207-5';
+import {createViewer} from './viewer.mjs?v=workbench-20261207-5';
 
 const $ = id => document.getElementById(id);
 const $$ = query => [...document.querySelectorAll(query)];
 const mode = document.body.dataset.edition;
+const build=document.querySelector('meta[name=build]').content;
 const studio=mode==='wizard', project=mode==='batch', drawing=mode==='drawing';
 const query=new URLSearchParams(location.search);
 const fromCatalog=location.pathname.endsWith('/catalog.html');
@@ -44,14 +45,15 @@ function storage(key,value) {
 const fold=text=>String(text??'').toLowerCase().replace(/ё/g,'е').replace(/(\d)\s*[×xх]\s*(\d)/g,'$1 $2').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 const balance=fields=>fields.every(f=>fits(f,state.values[f.key]));
 const amount=s=>priceOf(s.p)&&s.finish===s.p.finish&&(s.thickness===null||s.thickness===s.p.sheet)&&s.p.fields.every(f=>s.values[f.key]===f.value)?priceOf(s.p)*s.qty:0;
-const photosFor=p=>(photos[p.productKey]??[]).map(photo=>({...photo,src:'photos/'+photo.file}));
+const photosFor=p=>(photos[p.productKey]??[]).map(photo=>({...photo,src:'photos/'+photo.file+'?v='+build}));
 const notation=(value,unit)=>fmt.format(value)+(unit==='°'?'°':' '+unit);
 const line=s=>s.p.fields.filter(f=>Number.isFinite(s.values[f.key])).map(f=>notation(s.values[f.key],f.unit)).slice(0,3).join(' · ');
 const breakdown=s=>[
   s.p.name, 'Позиция '+s.p.productKey,
+  ...(s.p.material?['Материал по карточке — '+s.p.material]:[]),
   ...s.p.fields.filter(f=>Number.isFinite(s.values[f.key])).map(f=>f.label+' — '+notation(s.values[f.key],f.unit)),
   ...(!s.p.spec?.supply?['Покрытие — '+(paints[s.finish]?.[0]??s.finish)]:[]),
-  ...(s.p.activeThickness?['Толщина — '+(s.thickness||s.p.sheet?notation(s.thickness||s.p.sheet,'мм'):'по спецификации')]:[]),
+  ...((s.p.activeThickness||s.p.sheet)?['Толщина — '+(s.thickness||s.p.sheet?notation(s.thickness||s.p.sheet,'мм'):'по спецификации')]:[]),
   'Количество — '+s.qty+' шт.',
   amount(s)?'Сумма по каталогу — '+money.format(amount(s)):'Стоимость — по запросу'
 ];
@@ -125,12 +127,13 @@ function makeTile(p) {
   if(owner||p.illustration){
     const image=element('img');
     image.alt=owner?'Фото '+p.name:'Иллюстрация формы';
-    image.src=owner?.src??p.illustration;
+    image.src=owner?.src??p.illustration+'?v='+build;
     image.loading='lazy';
     b.append(image);
   }
   const title=element('strong',p.name);
   b.append(title);
+  if(p.detail)b.append(element('small',p.detail,'tile-detail'));
   if(showAll)b.append(element('small',priceOf(p)?money.format(priceOf(p)):p.kind==='sku'?'Цена по запросу':'Изготовление'));
   card.append(b);
   if(priceOf(p)){
@@ -248,10 +251,13 @@ function paintRecap() {
   const s=state,p=s.p;
   $('preview').dataset.productKey=p.productKey;
   $('product-name').textContent=p.name;
+  $('product-detail').textContent=p.detail??'';
+  $('product-detail').hidden=!p.detail;
   $('product-meta').textContent=p.category+' · '+(p.kind==='sku'?p.productKey+(p.makerArticle?' · арт. '+p.makerArticle:''):'Форма на заказ');
   const props=p.fields.map(f=>[f.label,notation(s.values[f.key],f.unit)]);
+  if(p.material)props.push(['Материал по карточке',p.material]);
   if(!p.spec?.supply)props.push(['Покрытие',paints[s.finish]?.[0]??s.finish]);
-  if(p.activeThickness)props.push(['Толщина',s.thickness||p.sheet?notation(s.thickness||p.sheet,'мм'):'По спецификации']);
+  if(p.activeThickness||p.sheet)props.push(['Толщина',s.thickness||p.sheet?notation(s.thickness||p.sheet,'мм'):'По спецификации']);
   props.push(['Количество',s.qty+' шт.']);
   $('summary').replaceChildren(...props.flatMap(([l,v])=>[element('dt',l),element('dd',v)]));
   const available=photosFor(p);
@@ -364,7 +370,7 @@ function selectFile(file) {
 }
 async function init() {
   [inventory, structure, edition, photos]=await Promise.all(['inventory','sections','edition','photo-manifest'].map(async key=>{
-    const response=await fetch(key+'.json');
+    const response=await fetch(key+'.json?v='+build);
     if(!response.ok)throw Error(key);
     return response.json();
   }));
