@@ -1,5 +1,5 @@
-import {paints, meshFor, defaultValues} from './workbench-mesh.mjs?v=workbench-20261208-7';
-import {createViewer} from './viewer.mjs?v=workbench-20261208-7';
+import {paints, meshFor, defaultValues} from './workbench-mesh.mjs?v=workbench-20261208-8';
+import {createViewer} from './viewer.mjs?v=workbench-20261208-8';
 
 const $ = id => document.getElementById(id);
 const $$ = query => [...document.querySelectorAll(query)];
@@ -56,7 +56,53 @@ function storage(key,value) {
 const fold=text=>String(text??'').toLowerCase().replace(/ё/g,'е').replace(/(\d)\s*[×xх]\s*(\d)/g,'$1 $2').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 const balance=fields=>fields.every(f=>fits(f,state.values[f.key]));
 const amount=s=>priceOf(s.p)&&s.finish===s.p.finish&&(s.thickness===null||s.thickness===s.p.sheet)&&s.p.fields.every(f=>s.values[f.key]===f.value)?priceOf(s.p)*s.qty:0;
-const photosFor=p=>(photos[p.productKey]??[]).map(photo=>({...photo,src:'photos/'+photo.file+'?v='+build}));
+function photosFor(product) {
+  const result=(photos[product.productKey]??[]).map(photo=>({...photo,src:'photos/'+photo.file+'?v='+build}));
+  if(result.length||product.kind!=='sku')return result;
+  return (photos['type-'+product.model]??[]).filter(photo=>photo.catalogTitle).map(photo=>
+    ({...photo,example:true,src:'photos/'+photo.file+'?v='+build}));
+}
+function initPhotoFilters() {
+  const ns='http://www.w3.org/2000/svg';
+  const node=(tag,attrs)=>{
+    const item=document.createElementNS(ns,tag);
+    for(const [name,value] of Object.entries(attrs))item.setAttribute(name,value);
+    return item;
+  };
+  const negative=(raw,level,i)=>{
+    if(i===0||i===8)return level;
+    const strength=[0,.34,.62,.84,1,.95,.72,.34,0][i];
+    return Math.max(0,Math.min(1,level+(raw-.5)*strength*.76));
+  };
+  const grayValues=[0,.085,.21,.32,.47,.61,.76,.90,1];
+  for(const [finish,[,color]] of Object.entries(paints)){
+    if(finish.endsWith('Photo'))continue;
+    const filter=node('filter',{id:'photo-finish-'+finish,'color-interpolation-filters':'sRGB'});
+    filter.append(node('feColorMatrix',{type:'saturate',values:0}));
+    const transfer=node('feComponentTransfer',{});
+    for(const [i,channel] of ['R','G','B'].entries()){
+      const raw=parseInt(color.slice(1+i*2,3+i*2),16)/255;
+      const table=grayValues.map((level,index)=>negative(raw,level,index).toFixed(3));
+      transfer.append(node('feFunc'+channel,{type:'table',tableValues:table.join(' ')}));
+    }
+    filter.append(transfer);
+    $('photo-filters').append(filter);
+  }
+}
+function photoFinish(frame, finish) {
+  const known=paints[finish]&&!finish.endsWith('Photo');
+  frame.dataset.photoFinish=known?finish:'';
+  frame.style.setProperty('--photo-filter',known?'url(#photo-finish-'+finish+')':'none');
+}
+function photoFrame(entry, name, finish='') {
+  const frame=element('span','','catalog-photo');
+  frame.dataset.photoStyle=entry.style??'original';
+  const picture=element('img');
+  picture.src=entry.src;picture.alt=(entry.catalogTitle?'Пример исполнения · ':'Фото · ')+name;picture.loading='lazy';
+  frame.append(picture);
+  photoFinish(frame,finish);
+  return frame;
+}
 const notation=(value,unit)=>fmt.format(value)+(unit==='°'?'°':' '+unit);
 const line=s=>s.p.fields.filter(f=>Number.isFinite(s.values[f.key])).map(f=>notation(s.values[f.key],f.unit)).slice(0,3).join(' · ');
 const breakdown=s=>[
@@ -135,15 +181,18 @@ function makeTile(p) {
   },'tile');
   b.setAttribute('aria-pressed',String(p===state.p));b.dataset.select=p.productKey;
   const owner=photosFor(p)[0];
-  if(owner||p.illustration){
+  if(owner){
+    b.append(photoFrame(owner,owner.catalogTitle??p.name,owner.example?p.finish:''));
+  }else if(p.illustration){
     const image=element('img');
-    image.alt=owner?'Фото '+p.name:'Иллюстрация формы';
-    image.src=owner?.src??p.illustration+'?v='+build;
+    image.alt='Иллюстрация формы';
+    image.src=p.illustration+'?v='+build;
     image.loading='lazy';
     b.append(image);
   }
-  const title=element('strong',p.name);
+  const title=element('strong',fromCatalog&&p.kind==='family'&&owner?.catalogTitle?owner.catalogTitle:p.name);
   b.append(title);
+  if(owner?.catalogTitle)b.append(element('small',owner.example?'Визуализация покрытия · '+(paints[p.finish]?.[0]??p.finish):owner.label,'photo-caption'));
   if(p.detail)b.append(element('small',p.detail,'tile-detail'));
   if(showAll)b.append(element('small',priceOf(p)?money.format(priceOf(p)):p.kind==='sku'?'Цена по запросу':'Изготовление'));
   card.append(b);
@@ -168,6 +217,8 @@ function paintTiles() {
   const all=inventory.filter(p=>(!cat||p.categoryId===cat)&&(!group||p.parent.startsWith(group))&&terms.every(t=>fold([p.name,p.productKey,p.category,p.group].join(' ')).includes(t)));
   const quick=edition.priorities.map(key=>products.get(key)).filter(Boolean);
   if(state&&!quick.includes(state.p))quick.push(state.p);
+  // Show photographed forms before exact SKU variants, including in a filtered catalog.
+  if(fromCatalog)all.sort((a,b)=>Number(b.kind==='family'&&photos[b.productKey]?.length>0)-Number(a.kind==='family'&&photos[a.productKey]?.length>0));
   const list=showAll?all.slice(0,limit):quick;
   $('filters').hidden=!showAll;$('result-count').hidden=!showAll;
   $('result-count').textContent=all.length?'Показано '+list.length+' из '+all.length:'Изделия по этим условиям не найдены.';
@@ -236,7 +287,7 @@ function paintInputs() {
   }
   markPresets();
   const colors=p.spec?.supply?[p.finish]:['zinc','7024','8017','9003','3005','6005','5005','8007','9005','7016','rr32','stainless'];
-  if(p.model==='postTrim')colors.unshift('brownPhoto');
+  if(p.finish.endsWith('Photo'))colors.unshift(p.finish);
   $('finishes').replaceChildren(...colors.map(id=>{
     const [title,color]=paints[id]??[id,'#a9aca8'];
     const b=button('',()=>{state.finish=id;compareZinc=false;paintColor();refresh();});
@@ -281,15 +332,26 @@ function paintRecap() {
   if($('photos').dataset.for!==p.productKey){
     $('photos').dataset.for=p.productKey;
     $('photos').replaceChildren(...available.map(entry=>{
-      const a=link('',entry.src), img=element('img');
-      img.src=entry.src;img.alt='Фото владельца · '+entry.label;img.loading='lazy';
-      a.append(img);return a;
+      const a=link('',entry.src);
+      a.target='_blank';a.rel='noopener';
+      a.title='Открыть исходное фото формы';
+      a.append(photoFrame(entry,entry.catalogTitle??p.name));
+      a.append(element('small',entry.label,'photo-caption'));
+      return a;
     }));
     $('photos').hidden=!available.length;
     const ref=[];
     if(p.sourceLink)ref.push(link(p.kind==='sku'?'Оригинальная карточка':'Раздел оригинального каталога',p.sourceLink));
     if(p.refs?.[0])ref.push(link(['product-photo','photo-of-family','unverified-photo'].includes(p.imageMatch)?'Референс формы':p.referenceClass||'Референс формы',p.refs[0]));
     $('source-links').replaceChildren(...ref);
+  }
+  const repaint=p.kind==='sku'||s.finish!==p.finish;
+  for(const [i,a] of [...$('photos').children].entries()){
+    const entry=available[i];
+    const finish=entry.catalogTitle&&repaint?s.finish:'';
+    photoFinish(a.firstElementChild,finish);
+    a.lastElementChild.textContent=paints[finish]&&!finish.endsWith('Photo')
+      ?'Визуализация покрытия · '+paints[finish][0]:entry.label;
   }
   const valid=validForAction();
   const total=valid?amount(s):0;
@@ -315,7 +377,7 @@ function scheduleMesh() {
     const signature=JSON.stringify([s.p.productKey,s.values,finish,s.thickness]);
     if(signature===lastMeshKey)return;
     lastMeshKey=signature;
-    viewer.show(meshFor(s.p,s.values,finish,s.thickness??s.p.sheet),s.p,photosFor(s.p)[0]?.src);
+    viewer.show(meshFor(s.p,s.values,finish,s.thickness??s.p.sheet),s.p);
     $('stage').dataset.meshKey=s.p.productKey;
     $('stage').dataset.finish=finish;
   });
@@ -435,11 +497,13 @@ async function init() {
   $('search').value=(query.get('q')??'').slice(0,150);
   configureGroups();
   if(fromCatalog){
+    document.body.dataset.catalog='true';
     document.querySelector('h1').textContent='Каталог изделий';
     $('intro-copy').textContent='Найдите готовую позицию или выберите форму и задайте размер.';
   }
   $('workbench').hidden=false;
   $('app-status').hidden=true;
+  initPhotoFilters();
   viewer=createViewer($('stage'),previewButtons,$('stage-note'),$('renderer-label'));
   const initialProduct=readInitial();
   if(project)openProject(initialProduct,null,false);else select(initialProduct);

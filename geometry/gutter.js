@@ -183,7 +183,14 @@ function straight(p,color){
   const a=Math.PI*.64;
   return shell(1,5,(i,j,f)=>[(rr-(f?.22:0))*Math.cos(a+.009*j),(i?y2:y1),(rr-(f?.22:0))*Math.sin(a+.009*j)],{color:darken(color,.92),reverse:true});
  };
- return [...parts,patch(-L*.5+4,L*.5-41,r+.4),patch(L*.5-32,L*.5-.6,r+1.8)];
+ const hem=ringY([[L*.5-3,r+1.4,r+1.4],[L*.5-1.6,r+2.1,r+2.1],[L*.5,r+1.8,r+1.8]],color);
+ const cuff=shell(1,80,(row,j,f)=>{
+  const angle=j/80*TAU;
+  const crimp=Math.max(0,Math.cos(20*angle))*(row?1.05:.22);
+  const width=r+1.36+crimp-(f?.6:0);
+  return [Math.cos(angle)*width,L*.5-(row?3.2:29),Math.sin(angle)*width];
+ },{color,closed:true});
+ return [...parts,patch(-L*.5+4,L*.5-41,r+.4),patch(L*.5-32,L*.5-.6,r+1.8),hem,cuff];
 }
 function clamp(p,color){
  const r=value(p,"diameter",90)*.5+2, W=value(p,"depth",25),T=1.5;
@@ -201,22 +208,29 @@ function hopper(p,color,saddle){
  const r=saddle?value(p,"outlet",90)*.5:R;
  if(saddle){
   const rise=Math.max(0,R-r)*.22,H=56+rise;
-  return [shell(5,S,(k,j,f)=>{
+  const body=shell(5,S,(k,j,f)=>{
    const a=TAU*j/S,c=Math.cos(a),s=Math.sin(a),shelf=k>=4,Rk=[r,r,r+.8,r+4,R*.98,R*1.04][k]-(f?.75:0);
    const z=s*Rk,x=c*Rk*(shelf?1.09:1);
    const yShelf=-R*.86*Math.sqrt(Math.max(0,1-(z/(R*1.07))**2));
    return [x,shelf?yShelf+(k===5?.9:0):[-H-32,-H-27,-H-14,-H+1][k],z];
-  },{closed:true,reverse:true,color})];
+  },{closed:true,reverse:true,color});
+  const hooks=[];
+  for(let tab=0;tab<4;tab++){
+   const x=(tab-1.5)*R*.39, w=R*.24, z=-R*.79;
+   const section=[[-R*.52,z+5],[-R*.19,z],[-R*.06,z+2],[-R*.06,z+7]];
+   hooks.push(extrudedProfile(section.map(([y,z])=>[[y,z],[y,z+.8]]),w,color));
+   const hook=hooks.at(-1);
+   for(let i=0;i<hook.v.length;i+=3)hook.v[i]+=x;
+  }
+  return [body,...hooks];
  }
- const W=value(p,"width",250),D=value(p,"depth",210),H=value(p,"height",180);
- const rows=[[-H-52,r,r],[-H-13,r,r],[-H,r+3,r+3],[0,W*.5,D*.5,1],[2,W*.5+2.6,D*.5+2.6,1],[4,W*.5+2.6,D*.5+2.6,1]];
+ const W=value(p,"width",250)/2,D=value(p,"depth",210)/2,H=value(p,"height",180);
+ const level=-H*.41, transition=-H+Math.min(50,H*.22);
+ const rows=[[-H-50,r,r],[-H-13,r,r],[-H,r+3,r+3],[transition,r+13,r+13],
+  [level,W,D],[level+3,W+3,D+3],[level+8,W+3,D+3],[level+12,W,D],
+  [-10,W,D],[-7,W+4,D+4],[-1,W+4,D+4],[2,W+2,D+2],[2,W,D]];
  const parts=[ringY(rows,color)];
- for(const s of [-1,1])for(const t of [-1,1]){
-  const cold=darken(color,.87),offset=1.25;
-  const [x0,z0]=[s*r*.72,t*r*.72], [x1,z1]=[s*W*.5,t*D*.5];
-  const v=[x0+offset,-H,z0,x0-offset,-H,z0,x1-offset,0,z1,x1+offset,0,z1];
-  parts.push({v,i:[0,1,2,0,2,3],color:cold,metal:.35,rough:.46});
- }
+ for(const y of [-H-22,-H-6])parts.push(ringY([[y,r+.5,r+.5],[y+3,r+1.15,r+1.15]],color));
  return parts;
 }
 function angleChannel(p,color){

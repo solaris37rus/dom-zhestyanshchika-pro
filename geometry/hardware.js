@@ -96,26 +96,48 @@ function grille(p,w,h,ext,m,bodyDepth){
 }
 function extractor(p,w,d,offset,m,size,height,shift){
  const H=clamp(height||w*.43,115,465), neck=clamp(size||w*.29,90,w*.62);
- const ext=offset?clamp(shift||w*.18,5,(w-neck)/2.3):0;
- const lower=rect(w,d,-H*.5), upper=rect(neck,Math.min(d*.7,neck),H*.46,ext);
+ const offX=offset?clamp(shift||w*.18,5,(w-neck)/2.3):0;
+ const offZ=offset?Math.min(offX*.82,Math.max(0,(d-neck)/2-9)):0;
+ const lower=rect(w,d,-H*.5), upper=rect(neck+14,Math.min(d*.82,neck+14),H*.46,offX,offZ);
  roof(p,lower,upper,1.25,m);
  rails(p,lower,5,6,edge);
- rod(p,lower[0],lower[2],4,4,edge);
- const ringR=neck*.49, hole=ringR-1.6;
- ring(p,{x:ext,y:H*.56,r:ringR,topR:ringR,height:H*.24,hole,steps:40,m});
- ring(p,{x:ext,y:H*.68,r:ringR+3,topR:ringR+2,height:5,hole,steps:40,m:edge});
+ const y=H*.46, ringR=neck*.47, hole=ringR-1.6, upperD=Math.min(d*.82,neck+14);
+ for(let j=0;j<40;j++){
+  const at=(index,round)=>{
+   const angle=(index/40)*2*Math.PI,c=Math.cos(angle),s=Math.sin(angle);
+   const flat=1/Math.max(Math.abs(c)/(neck/2+7),Math.abs(s)/(upperD/2));
+   const radius=round?ringR:flat;
+   return [offX+c*radius,y,offZ+s*radius];
+  };
+  panel(p,[at(j,false),at(j+1,false),at(j+1,true),at(j,true)],1.05,m);
+ }
+ ring(p,{x:offX,z:offZ,y,r:ringR,height:H*.24,hole,steps:40,m});
+ ring(p,{x:offX,z:offZ,y:y+H*.24-2,r:ringR+2,topR:ringR+1.2,height:3,hole,steps:40,m:edge});
 }
 function ventCap(p,w,d,mesh,m,height,pitch,eaves){
  const roofY=clamp(w*.33,85,220), aperture=clamp(height||roofY*.48,22,450), rise=clamp(pitch||roofY*.45,15,400), edgeY=-(aperture+rise)/2;
  const E=2*clamp(eaves||20,8,180);
  const base=rect(w,d,edgeY), topPosts=rect(w,d,edgeY+aperture),lower=rect(w+E,d+E,edgeY+aperture+5);
  const ridge=[[0,edgeY+aperture+rise,-d*.13],[.8,edgeY+aperture+rise,-d*.13],[.8,edgeY+aperture+rise,d*.13],[0,edgeY+aperture+rise,d*.13]];
- rails(p,base,6,8,edge);
- rails(p,rect(w,d,edgeY-6),6,7,m);
- for(let j=0;j<4;j++)rod(p,base[j],topPosts[j],9,9,m);
+ const lowerCollar=rect(w,d,edgeY-30);
+ roof(p,lowerCollar,base,1.05,m);
+ rails(p,base,5,8,edge);
+ for(let j=0;j<4;j++){
+  const foot=base[j], top=topPosts[j];
+  const shoulder=[top[0]+Math.sign(top[0])*E*.33,top[1],top[2]+Math.sign(top[2])*E*.33];
+  rod(p,foot,shoulder,mesh?21:31,mesh?4:5,m);
+ }
  roof(p,lower,ridge,1.1,m);
  if(!mesh)return;
  rails(p,topPosts,4,5,edge);
+ for(let j=0;j<4;j++){
+  const a=base[j], b=base[(j+1)%4], v=sub(b,a), span=length(v);
+  for(const t of [.20,.80]){
+   const foot=add(a,mul(v,t));
+   const top=add(add(a,mul(v,t+(t<.5?.19:-.19))),[0,aperture,0]);
+   rod(p,foot,top,Math.min(21,span*.1),4,m);
+  }
+ }
  for(let j=0;j<4;j++){
   const k=(j+1)%4, a=base[j], b=base[k], direction=sub(b,a), n=clamp(Math.round(length(direction)/16),6,30);
   for(let n0=1;n0<n;n0++){

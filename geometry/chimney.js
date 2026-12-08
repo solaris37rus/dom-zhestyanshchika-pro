@@ -89,16 +89,17 @@ function hip(body,seams,w,d,y,h){
  }
  if(ridged){bar(seams,shift(A,1.45),shift(B,1.45),5,1.4);bar(seams,shift(A,2.9),shift(B,2.9),1.3,1.8);}
 }
-function straightSupports(part,fast,w,d,y0,y1){
- const outline=rectangle(w-22,d-22,y0),foot=24,leg=26,flange=15;
- for(const [i,j] of edges(4)){
-  const a=outline[i],b=outline[j],t=norm(sub(b,a)),n=cross(t,Y);
-  const p=add(add(a,mul(t,4)),mul(n,2));
-  const q=add(p,mul(t,leg)),u=sub(p,mul(n,flange));
-  panel(part,[p,q,rest(q,y1),rest(p,y1)],1.05);
-  panel(part,[u,p,rest(p,y1),rest(u,y1)],1.05);
-  panel(part,[p,q,sub(q,mul(n,foot)),sub(p,mul(n,foot))],1.05);
-  screw(fast,sub(mix(p,q,.5),mul(n,foot*.7)),2.1);
+function foldedSupports(part,fast,w,d,y0,y1,reach,width){
+ const corners=rectangle(w-10,d-10,y0);
+ for(const [a,b] of edges(4)){
+  const p=corners[a], tangent=norm(sub(corners[b],p)), out=cross(tangent,Y);
+  const lower=add(p,mul(tangent,5));
+  const upper=add(rest(lower,y1),mul(out,reach));
+  const lip=mul(tangent,width), flange=mul(out,-10);
+  panel(part,[lower,add(lower,lip),add(upper,lip),upper],1.05);
+  panel(part,[lower,upper,add(upper,flange),add(lower,flange)],1.05);
+  panel(part,[lower,add(lower,flange),add(add(lower,lip),flange),add(lower,lip)],1.05);
+  screw(fast,add(add(lower,mul(lip,.5)),flange),2.1);
  }
 }
 function visibleFasteners(part,w,d,y,number=2){
@@ -175,34 +176,38 @@ function meshFrame(frame,mesh,fast,w,d,y0,y1){
   }
  }
 }
-function louvrePanels(body,frame,blades,w,d,y0,y1){
- const outline=rectangle(w,d,y0), edgeWidth=16, pitch=23;
+function crossGrille(frames,blades,w,d,y0,y1){
+ const corners=rectangle(w,d,y0), band=17, aperture=y1-y0-20;
  for(const [a,b] of edges(4)){
-  const p=outline[a],q=outline[b],v=sub(q,p),along=norm(v),out=cross(along,Y);
-  const len=Math.hypot(...v);
-  const at=(x,y,z)=>add(add(rest(p,y),mul(along,x)),mul(out,z));
-  ringSide(frame,at,len,y0,y1,edgeWidth);
-  const count=Math.max(1,Math.floor((y1-y0-2*edgeWidth)/pitch));
-  const first=(y0+y1-(count-1)*pitch)/2;
-  for(let index=0;index<count;index++){
-   const y=first+index*pitch;
-   const profile=[[-10,-9],[-7,-9],[4,9],[8,9]];
-   for(let i=1;i<profile.length;i++){
-    const [py,pz]=profile[i-1],[ny,nz]=profile[i];
-    panel(blades,[at(edgeWidth-2,y+py,pz),at(len-edgeWidth+2,y+py,pz),at(len-edgeWidth+2,y+ny,nz),at(edgeWidth-2,y+ny,nz)],1.05);
-   }
-  }
-  for(const x of [edgeWidth*.46,len-edgeWidth*.46]){
-   panel(body,[at(x, y0, 0),at(x+4,y0,0),at(x+4,y1,0),at(x,y1,0)],.85);
+  const p=corners[a], q=corners[b], span=Math.hypot(...sub(q,p));
+  const tangent=norm(sub(q,p)), out=cross(tangent,Y);
+  const at=(x,y,z=0)=>add(add(rest(p,y),mul(tangent,x)),mul(out,z));
+  for(const y of [y0+6,y1-6])bar(frames,at(0,y),at(span,y),8,12);
+  for(const x of [8,span-8])bar(frames,at(x,y0),at(x,y1),16,8,out);
+  const pitch=85, limit=span-16, run=aperture*.58;
+  for(const direction of [-1,1]) for(let x=-run;x<limit+run;x+=pitch){
+   const from=Math.max(0,direction===1?-x:x-limit);
+   const to=Math.min(run,direction===1?limit-x:x);
+   if(to-from<10)continue;
+   const lower=at(8+x+direction*from,y0+10+aperture*from/run,direction*1.2);
+   const upper=at(8+x+direction*to,y0+10+aperture*to/run,direction*1.2);
+   bar(blades,lower,upper,blades.sheet??.8,band);
   }
  }
 }
-function ringSide(part,at,len,y0,y1,rail){
- for(const y of [y0+rail/2,y1-rail/2])bar(part,at(0,y,9),at(len,y,9),11,rail);
- for(const x of [rail/2,len-rail/2]){
-  panel(part,[at(x-rail/2,y0,14),at(x+rail/2,y0,14),at(x+rail/2,y1,14),at(x-rail/2,y1,14)],1);
-  panel(part,[at(x-rail/2,y0,14),at(x-rail/2,y0,1),at(x-rail/2,y1,1),at(x-rail/2,y1,14)],1);
+function capBands(part,w,d,y0,y1){
+ const bandWidth=28, bands=4, interval=(y1-y0)/bands;
+ const stack=[];
+ for(let index=0;index<bands;index++){
+  const level=y0+index*interval, shape=create(part.color,part.metal,part.rough);
+  shape.sheet=part.sheet;shape.role="trimBand";
+  const hem=Math.min(14,interval*.48);
+  ring(shape,w+bandWidth-4,d+bandWidth-4,level,w+bandWidth,d+bandWidth,level+2);
+  ring(shape,w+bandWidth,d+bandWidth,level+2,w+bandWidth,d+bandWidth,level+hem);
+  ring(shape,w+bandWidth,d+bandWidth,level+hem,w-8,d-8,level+hem+2);
+  stack.push(shape);
  }
+ return stack;
 }
 function centered(parts){
  const nonempty=parts.filter(p=>p.i.length);
@@ -272,15 +277,13 @@ export function chimney(p){
   }
   ring(part,w,d,base-4,w-19,d-19,base,1.05);ring(inner,w-19,d-19,base,w-19,d-19,base-8,.9);
   datum=rectangle(w,d,base-4);
-  const components={};
+  const components={}, bands=[];
   if(type==="trim"){
    const flashing=create(color,metal,rough);
    flashing.sheet=part.sheet;
-   ring(flashing,w+85,d+85,10,w+91,d+91,14,.9);
-   ring(flashing,w+91,d+91,14,w+91,d+91,base+3,1.05);
-   ring(flashing,w+91,d+91,base+3,w+19,d+19,base+17,1.05);
-   ring(flashing,w+19,d+19,base+17,w+19,d+19,base+10,.9);
-   visibleFasteners(hardware,w+91,d+91,base-10);
+   ring(flashing,w+58,d+58,12,w+58,d+58,base+2);
+   ring(flashing,w+58,d+58,base+2,w-8,d-8,base+9);
+   bands.push(...capBands(part,w+36,d+36,base+16,roof-10));
    components.flashing=flashing;
   }
   hip(part,details,w+over*2,d+over*2,roof,hh);
@@ -302,25 +305,41 @@ export function chimney(p){
   }else{
    const supports=create(color,metal,rough);
    supports.sheet=part.sheet;
-   straightSupports(supports,hardware,w,d,base,roof-7);
-   components.straightSupports=supports;
+   const reach=type==="trim"?0:Math.max(4,over-9);
+   foldedSupports(supports,hardware,w,d,base,roof-7,reach,type==="grille"?40:34);
+   components.foldedSupports=supports;
    if(type==="grille"){
     const frames=create(color,metal,.43),blades=create(color,metal,.56);
     frames.sheet=part.sheet;blades.sheet=part.sheet;
-    louvrePanels(part,frames,blades,w-22,d-22,base+2,roof-13);
-    components.louvreFrame=frames;
-    components.louvres=blades;
+    crossGrille(frames,blades,w-22,d-22,base+2,roof-13);
+    components.grilleFrame=frames;
+    components.crossGrille=blades;
    }
   }
   for(const [role,component] of Object.entries(components))component.role=role;
-  return {family:"chimney-cap-"+type,parts:centered([part,details,inner,hardware,...Object.values(components)]),datum};
+  return {family:"chimney-cap-"+type,parts:centered([part,details,inner,hardware,...Object.values(components),...bands]),datum};
  }else if(isChimney&&/кожух|kozhux/.test(s)){
   const H=field("height",380), ornament=/deco|фигур/.test(s), standing=/seam|фальц/.test(s);
-  ring(part,w,d,0,w,d,H-20,1.1);ring(details,w+20,d+20,0,w,d,11,.9);
-  ring(part,w,d,H-20,w-16,d-16,H,.95);
-  if(ornament){ring(details,w,d,H-55,w+34,d+34,H-43,1);ring(part,w+34,d+34,H-43,w+34,d+34,H-30,1);ring(part,w+34,d+34,H-30,w,d,H-22,1);}
-  for(const a of rectangle(w+2,d+2,0))bar(details,a,shift(a,H-23),9,2);
-  if(standing)for(const z of [-d/2-1,d/2+1])for(const x of [-w*.25,0,w*.25])bar(details,[x,10,z],[x,H-21,z],5,5);
+  ring(part,w,d,0,w,d,H-15);
+  ring(details,w+28,d+28,0,w,d,9);
+  ring(part,w,d,H-15,w+17,d+17,H-6);
+  ring(part,w+17,d+17,H-6,w-15,d-15,H);
+  if(ornament||standing){
+   for(const sign of [-1,1]){
+    for(const x of [-w*.28,0,w*.28])bar(details,[x,9,sign*d/2],[x,H-19,sign*d/2],3,5);
+    for(const z of [-d*.28,0,d*.28])bar(details,[sign*w/2,9,z],[sign*w/2,H-19,z],3,5);
+   }
+  }
+  const clearance=ornament?95:72;
+  foldedSupports(details,hardware,w-18,d-18,H-2,H+clearance-5,standing?0:6,standing?13:21);
+  if(ornament){
+   for(const band of capBands(part,w,d,H+5,H+clearance-9)) {
+    const offset=part.v.length/3;
+    for(const position of band.v)part.v.push(position);
+    for(const index of band.i)part.i.push(offset+index);
+   }
+  }
+  hip(part,details,w+58,d+58,H+clearance,ornament?19:27);
   datum=rectangle(w,d,0);
   family="chimney-casing";
  }else if(isChimney&&/фартук|fartuk/.test(s)){
@@ -328,8 +347,9 @@ export function chimney(p){
   if(round){
    const radius=field("diameter",160)/2, count=40;
    const circle=(r,y)=>Array.from({length:count},(_,i)=>{const b=i/count*Math.PI*2;return [Math.cos(b)*r,y,Math.sin(b)*r]});
-   const circ=circle(radius,31), rim=circle(radius,H), flare=circle(radius+35,5);
-   const outer=circle(radius+35,0).map(([x,y,z])=>{const f=1/Math.max(Math.abs(x)/(w/2),Math.abs(z)/(d/2));return [x*f,y,z*f]});
+   const flareRadius=radius+Math.min(H*.52,84,Math.max(.1,Math.min(w,d)*.5-radius-12));
+   const circ=circle(flareRadius,4), rim=circle(radius,H), flare=circle(flareRadius+4,1);
+   const outer=circle(flareRadius,0).map(([x,y,z])=>{const f=1/Math.max(Math.abs(x)/(w/2),Math.abs(z)/(d/2));return [x*f,y,z*f]});
    for(const [a,b] of edges(count)){
     panel(part,[outer[b],outer[a],flare[a],flare[b]],.95);
     panel(part,[flare[b],flare[a],circ[a],circ[b]],.85);
@@ -337,9 +357,14 @@ export function chimney(p){
     wire(details,rim[a],rim[b],1.2,5);
    }
   }else{
-   ring(part,w+125,d+125,0,w,d,18,.85);ring(details,w+125,d+125,0,w+115,d+115,-4,1.1);ring(part,w,d,18,w,d,H,.95);
-   datum=rectangle(w,d,18);
-   if(standing)for(const x of [-w*.42,w*.42])bar(details,[x,2,-d*.61],[x,2,d*.61],4,9);
+   ring(part,w+125,d+125,0,w,d,2,.85);ring(details,w+125,d+125,0,w+115,d+115,-4,1.1);ring(part,w,d,2,w,d,H,.95);
+   ring(details,w,d,H,w-7,d-7,H-3);
+   datum=rectangle(w,d,2);
+   if(standing)for(const x of [-w/2-45,w/2+45]){
+    const end=d/2+57;
+    panel(details,[[x,1,-end],[x,1,end],[x,17,end],[x,17,-end]]);
+    panel(details,[[x,17,-end],[x,17,end],[x+Math.sign(x)*6,17,end],[x+Math.sign(x)*6,17,-end]]);
+   }
   }
   family="chimney-flashing";
  }else if(isFence&&/picket|штакет/.test(s)){

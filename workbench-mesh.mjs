@@ -1,7 +1,7 @@
-import {chimney} from './geometry/chimney.js?v=workbench-20261208-7';
-import {gutter} from './geometry/gutter.js?v=workbench-20261208-7';
-import {profiles} from './geometry/profiles.js?v=workbench-20261208-7';
-import {hardware} from './geometry/hardware.js?v=workbench-20261208-7';
+import {chimney} from './geometry/chimney.js?v=workbench-20261208-8';
+import {gutter} from './geometry/gutter.js?v=workbench-20261208-8';
+import {profiles} from './geometry/profiles.js?v=workbench-20261208-8';
+import {hardware} from './geometry/hardware.js?v=workbench-20261208-8';
 
 export const paints = {
   zinc: ['Оцинковка', '#acb5b9'], '7024': ['RAL 7024', '#484c53'],
@@ -10,7 +10,12 @@ export const paints = {
   '5005': ['RAL 5005', '#25517a'], '8007': ['RAL 8007', '#754c35'],
   '9005': ['RAL 9005', '#262626'], '7016': ['RAL 7016', '#374047'],
   rr32: ['RR 32', '#46342f'], stainless: ['Нержавеющая сталь', '#c1cbd2'],
-  brownPhoto: ['Коричневый по фото', '#58473e']
+  brownPhoto: ['Коричневый по фото', '#58473e'],
+  greenPhoto: ['Зелёный по фото', '#285447'],
+  graphitePhoto: ['Графит по фото', '#414d56'],
+  winePhoto: ['Красный по фото', '#67343c'],
+  darkPhoto: ['Тёмный по фото', '#292c2e'],
+  metalPhoto: ['Серебристый по фото', '#acb5b9']
 };
 
 export function meshFor(product, values, finish, thickness) {
