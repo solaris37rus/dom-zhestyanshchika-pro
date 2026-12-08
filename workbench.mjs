@@ -1,5 +1,5 @@
-import {paints, meshFor, defaultValues} from './workbench-mesh.mjs?v=workbench-20261207-6';
-import {createViewer} from './viewer.mjs?v=workbench-20261207-6';
+import {paints, meshFor, defaultValues} from './workbench-mesh.mjs?v=workbench-20261208-7';
+import {createViewer} from './viewer.mjs?v=workbench-20261208-7';
 
 const $ = id => document.getElementById(id);
 const $$ = query => [...document.querySelectorAll(query)];
@@ -11,10 +11,21 @@ const fromCatalog=location.pathname.endsWith('/catalog.html');
 const cartKey='dom-zhestyanshchika-cart-v1', projectKey='dom-zhestyanshchika-project-v2';
 const money = new Intl.NumberFormat('ru',{style:'currency',currency:'RUB',minimumFractionDigits:0,maximumFractionDigits:2});
 const fmt = new Intl.NumberFormat('ru',{maximumFractionDigits:2});
-const stepNames=['Модель','Размеры','Комплектация','Сводка'];
+const modelStep=['Модель',['selection'],'К размерам'];
+const sizeStep=['Размеры',['dimension-block'],'К покрытию'];
+const finishStep=['Покрытие',['finish-block'],'К сводке'];
+const reviewStep=['Сводка',['review-block']];
+const flows={
+  fast:[['Модель',['selection'],'К параметрам'],['Размеры и покрытие',['dimension-block','finish-block'],'Проверить заказ'],['Заказ',['review-block']]],
+  wizard:[modelStep,sizeStep,finishStep,reviewStep],
+  batch:[modelStep,sizeStep,['Покрытие',['finish-block'],'Проверить позицию'],['В ведомость',['review-block']]],
+  drawing:[modelStep,sizeStep,['Покрытие',['finish-block'],'К эскизу'],['Эскиз',['attachments'],'К черновику'],['Черновик',['review-block']]],
+};
+const flow=flows[mode], lastStep=flow.length-1;
+const stepPanels=[...new Set(flow.flatMap(([,panels])=>panels))];
 const previewButtons=$$('[data-view]');
 let inventory, structure, edition, photos, viewer, products, state, attachment, attachmentURL, renderFrame;
-let step=0, furthestStep=0, useDrawingModel=false, showAll=fromCatalog||query.has('q')||query.has('section'), limit=24, editing=null;
+let step=0, furthestStep=0, compareZinc=false, showAll=fromCatalog||query.has('q')||query.has('section'), limit=24, editing=null;
 let rows=[], basket=new Map(), draft='', lastMeshKey='';
 const priceOf=p=>{
   const raw=String(p?.price??'');
@@ -94,12 +105,13 @@ function refresh() {
 function select(p,next=null) {
   if(!p)return;
   editing=next;
+  compareZinc=false;
   state=next!==null&&rows[next]?.productKey===p.productKey?cleanState(rows[next]):newState(p);
   if(!state)return;
   clearInvalid();
   paintInputs();paintTiles();paintRecap();
   scheduleMesh();
-  if(project||drawing&&!useDrawingModel)return;
+  if(project)return;
   const url=new URL(location.href);
   for(const key of ['product','model','id'])url.searchParams.delete(key);
   url.searchParams.set('product',p.productKey);
@@ -115,8 +127,11 @@ function makeTile(p) {
   card.dataset.key=p.productKey;
   card.dataset.active=String(p===state.p);
   const b=button('',()=>{
-    if(studio){furthestStep=0;setStep(0);}
+    if(p===state.p)return;
+    furthestStep=0;
     select(p,project?editing:null);
+    setStep(0);
+    $('models').querySelector('[data-select="'+p.productKey+'"]')?.focus({preventScroll:true});
   },'tile');
   b.setAttribute('aria-pressed',String(p===state.p));b.dataset.select=p.productKey;
   const owner=photosFor(p)[0];
@@ -224,7 +239,7 @@ function paintInputs() {
   if(p.model==='postTrim')colors.unshift('brownPhoto');
   $('finishes').replaceChildren(...colors.map(id=>{
     const [title,color]=paints[id]??[id,'#a9aca8'];
-    const b=button('',()=>{state.finish=id;paintColor();refresh();});
+    const b=button('',()=>{state.finish=id;compareZinc=false;paintColor();refresh();});
     b.title=title;b.setAttribute('aria-label',title);b.dataset.finish=id;b.style.setProperty('--swatch',color);
     return b;
   }));
@@ -235,6 +250,12 @@ function paintInputs() {
 }
 function paintColor() {
   for(const b of $('finishes').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.finish===state.finish));
+  if(studio){
+    $('compare-zinc').hidden=state.finish==='zinc'||Boolean(state.p.spec?.supply);
+    $('compare-zinc').textContent=compareZinc?'Вернуть выбранное покрытие':'Сравнить с оцинковкой';
+    $('compare-zinc').setAttribute('aria-pressed',String(compareZinc));
+    $('compare-label').hidden=!compareZinc;
+  }
   $('finish-name').textContent=state.p.spec?.supply?'Исполнение по спецификации':(paints[state.finish]?.[0]??state.finish)+' · цвет на экране ориентировочный';
 }
 function invalid(input,message) {
@@ -274,12 +295,14 @@ function paintRecap() {
   const total=valid?amount(s):0;
   $('price-info').textContent=!valid?'Проверьте введённые значения':total?'По каталогу · '+money.format(total):'Стоимость по запросу';
   const request=$('request');
-  request.textContent=drawing&&(!fromCatalog||!useDrawingModel)?'Собрать черновик':total?'В корзину':'Запросить расчёт';
-  request.hidden=(studio&&step<3&&!fromCatalog)||(project&&!fromCatalog);
-  request.disabled=(!drawing||useDrawingModel)&&!valid;
+  request.textContent=drawing?'Собрать черновик':total?'В корзину':'Запросить расчёт';
+  request.hidden=step!==lastStep||project;
+  request.disabled=!valid;
   if(project){
+    $('add-position').hidden=step!==lastStep;
     $('add-position').disabled=!valid;
     $('add-position').textContent=editing===null?'Добавить в ведомость':'Сохранить изменения';
+    $('editor-cancel').hidden=editing===null;
   }
   $('next').disabled=!valid;
   if(drawing)paintDrawingStatus();
@@ -288,30 +311,34 @@ function scheduleMesh() {
   cancelAnimationFrame(renderFrame);
   renderFrame=requestAnimationFrame(()=>{
     const s=state;
-    const signature=JSON.stringify([s.p.productKey,s.values,s.finish,s.thickness]);
+    const finish=compareZinc?'zinc':s.finish;
+    const signature=JSON.stringify([s.p.productKey,s.values,finish,s.thickness]);
     if(signature===lastMeshKey)return;
     lastMeshKey=signature;
-    viewer.show(meshFor(s.p,s.values,s.finish,s.thickness??s.p.sheet),s.p,photosFor(s.p)[0]?.src);
+    viewer.show(meshFor(s.p,s.values,finish,s.thickness??s.p.sheet),s.p,photosFor(s.p)[0]?.src);
     $('stage').dataset.meshKey=s.p.productKey;
+    $('stage').dataset.finish=finish;
   });
 }
-function setStep(value) {
+function setStep(value,focus=false) {
   step=value;
   furthestStep=Math.max(furthestStep,step);
+  const [label,panels,next]=flow[step];
   $('workbench').dataset.step=step;
-  $('studio-progress').textContent='Шаг '+(step+1)+' из '+stepNames.length+' · '+stepNames[step];
-  $('selection').hidden=step!==0;
-  $('dimension-block').hidden=step!==1;
-  $('finish-block').hidden=step!==2;
-  $('review-block').hidden=step!==3;
-  $('back').disabled=step===0;
-  $('next').hidden=step===3;
-  $('next').textContent=['Указать размеры','Выбрать покрытие','Проверить комплектацию','Далее'][step];
+  $('flow-progress').textContent='Шаг '+(step+1)+' из '+flow.length+' · '+label;
+  for(const id of stepPanels)$(id).hidden=!panels.includes(id);
+  $('back').hidden=step===0;
+  $('next').hidden=step===lastStep;
+  $('next').textContent=next??'';
   for(const [i,b] of [...$('steps').children].entries()){
     if(i===step)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current');
     b.disabled=i>furthestStep;
   }
+  if(compareZinc&&!panels.includes('finish-block')){
+    compareZinc=false;paintColor();scheduleMesh();
+  }
   if(state)paintRecap();
+  if(focus)$('flow-progress').focus();
 }
 function paintProject() {
   if(!project)return;
@@ -326,41 +353,27 @@ function paintProject() {
     const actions=element('td','','ledger-row-actions');
     actions.append(button('Изменить',()=>openProject(s.p,i)),button('Удалить',()=>{
       rows.splice(i,1);storage(projectKey,rows);paintProject();
+      if(editing===i)openProject(state.p);else if(editing!==null&&editing>i){
+        editing--;
+        $('editor-title').textContent='Редактирование позиции '+(editing+1);
+      }
     }));
     row.append(element('td',s.p.name),element('td',line(s)),element('td',String(s.qty)),
       element('td',amount(s)?money.format(amount(s)):'По запросу'),actions);
     return row;
   }));
 }
-function openProject(product,index=null){
-  const modal=$('project-editor');
+function openProject(product,index=null,focus=true){
   $('editor-title').textContent=index===null?'Новая позиция':'Редактирование позиции '+(index+1);
-  if(!modal.open)modal.showModal();
+  furthestStep=0;
   select(product,index);
-  modal.scrollTop=0;
+  setStep(0,focus);
 }
 function paintDrawingStatus(){
-  const hasBrief=Boolean(attachment||$('task-note').value.trim());
+  const note=$('task-note').value.trim();
   const status=$('drawing-ready');
-  status.textContent=hasBrief?(attachment?'Приложен файл «'+attachment.name+'»':'Текст задания добавлен.'):
-    useDrawingModel?'В черновик войдёт выбранная 3D-форма.':'Приложите файл или добавьте описание.';
-  if(!useDrawingModel)$('request').disabled=!hasBrief;
-}
-function toggleDrawingModel(value){
-  useDrawingModel=value;
-  $('workbench').dataset.useModel=String(value);
-  $('drawing-model').hidden=!value;
-  const control=$('drawing-use-model');
-  control.setAttribute('aria-expanded',String(value));
-  control.textContent=value?'Убрать форму':'Выбрать форму';
-  if(value){
-    scheduleMesh();
-  }else{
-    const url=new URL(location.href);
-    for(const key of ['product','model','id'])url.searchParams.delete(key);
-    history.replaceState(null,'',url);
-  }
-  paintRecap();
+  status.textContent=[attachment?'Файл: '+attachment.name:'',note?'Добавлено описание.':''].filter(Boolean).join(' · ')||
+    'В черновик войдёт комплектация выбранной модели.';
 }
 function addToCart(p,count) {
   if(!priceOf(p))return;
@@ -421,7 +434,6 @@ async function init() {
   $('category').value=Object.hasOwn(structure.categories,query.get('section'))?query.get('section'):'';
   $('search').value=(query.get('q')??'').slice(0,150);
   configureGroups();
-  if(drawing)useDrawingModel=fromCatalog||query.has('product')||query.has('model')||query.has('id');
   if(fromCatalog){
     document.querySelector('h1').textContent='Каталог изделий';
     $('intro-copy').textContent='Найдите готовую позицию или выберите форму и задайте размер.';
@@ -430,10 +442,8 @@ async function init() {
   $('app-status').hidden=true;
   viewer=createViewer($('stage'),previewButtons,$('stage-note'),$('renderer-label'));
   const initialProduct=readInitial();
-  select(initialProduct);
+  if(project)openProject(initialProduct,null,false);else select(initialProduct);
   paintProject();
-  if(drawing)toggleDrawingModel(useDrawingModel);
-  if(project&&(fromCatalog||query.has('product')||query.has('model')||query.has('id')))openProject(initialProduct);
   paintCart();
 
   $('all-models').addEventListener('click',()=>{showAll=!showAll;limit=24;paintTiles();if(showAll)$('search').focus();});
@@ -450,11 +460,11 @@ async function init() {
     state.qty=n;refresh();
   });
   $('cart-open').addEventListener('click',()=>$('cart').showModal());
-  $('editor-cart')?.addEventListener('click',()=>$('cart').showModal());
   $('request').addEventListener('click',()=>{
-    if((!drawing||fromCatalog&&useDrawingModel)&&amount(state)){addToCart(state.p,state.qty);$('cart').showModal();return;}
+    if(!validForAction()||step!==lastStep)return;
+    if(!drawing&&amount(state)){addToCart(state.p,state.qty);$('cart').showModal();return;}
     draft=['Дом жестянщика · Черновик запроса расчёта',''];
-    if(!drawing||useDrawingModel)draft.push(...breakdown(state));
+    draft.push(...breakdown(state));
     if(drawing){
       if($('task-note').value.trim())draft.push('Описание — '+$('task-note').value.trim());
       if(attachment)draft.push('Вложение — '+attachment.name+' (файл сохраняется отдельно)');
@@ -471,12 +481,12 @@ async function init() {
     download('Дом жестянщика · Черновик корзины\n\n'+text+'\n\n'+$('cart-total').textContent,'Корзина.txt');
   });
   $('project-new')?.addEventListener('click',()=>openProject(initialProduct));
-  $('project-editor')?.addEventListener('close',()=>{editing=null;});
+  $('editor-cancel')?.addEventListener('click',()=>openProject(initialProduct));
   $('add-position')?.addEventListener('click',()=>{
-    if(!validForAction())return;
+    if(!validForAction()||step!==lastStep)return;
     if(editing===null)rows.push(record(state));else rows[editing]=record(state);
     storage(projectKey,rows);paintProject();
-    $('project-editor').close();
+    openProject(initialProduct);
   });
   $('export-project')?.addEventListener('click',()=>{
     const q=value=>'"'+String(value).replace(/"/g,'""')+'"';
@@ -491,7 +501,6 @@ async function init() {
     const upload=$('upload'),drop=$('drop-area');
     upload.addEventListener('change',()=>selectFile(upload.files[0]));
     $('remove-file').addEventListener('click',()=>{upload.value='';selectFile(null);});
-    $('drawing-use-model').addEventListener('click',()=>toggleDrawingModel(!useDrawingModel));
     $('task-note').addEventListener('input',paintDrawingStatus);
     drop.addEventListener('dragover',event=>{event.preventDefault();drop.dataset.drag='true';});
     drop.addEventListener('dragleave',()=>{delete drop.dataset.drag;});
@@ -501,13 +510,17 @@ async function init() {
       if(file){upload.value='';selectFile(file);}
     });
   }
-  if(studio){
-    $('steps').hidden=false;$('step-actions').hidden=false;
-    $('steps').append(...stepNames.map((name,i)=>button((i+1)+'. '+name,()=>{if(i<step||validForAction())setStep(i);})));
-    $('back').addEventListener('click',()=>setStep(Math.max(0,step-1)));
-    $('next').addEventListener('click',()=>{if(validForAction())setStep(Math.min(3,step+1));});
-    setStep(0);
-  }
+  if(studio)$('compare-zinc').addEventListener('click',()=>{
+    compareZinc=!compareZinc;
+    paintColor();scheduleMesh();
+  });
+  $('steps').hidden=false;$('step-actions').hidden=false;
+  $('steps').append(...flow.map(([name],i)=>button((i+1)+'. '+name,()=>{
+    if(i<step||validForAction())setStep(i,true);
+  })));
+  $('back').addEventListener('click',()=>setStep(step-1,true));
+  $('next').addEventListener('click',()=>{if(step<lastStep&&validForAction())setStep(step+1,true);});
+  setStep(0);
 }
 init().catch(error=>{
   console.error(error);
