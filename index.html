@@ -5,13 +5,13 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
   <meta name="description" content="Дом жестянщика. Каталог изделий со сменой размеров и интерактивным 3D-превью.">
-  <meta name="build" content="project-20261208-9">
+  <meta name="build" content="project-20261208-10">
   <title>Конструктор · Дом жестянщика</title>
   <link rel="icon" href="logo.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="workbench.css?v=project-20261208-9">
-  <link rel="stylesheet" href="editions.css?v=project-20261208-9">
+  <link rel="stylesheet" href="workbench.css?v=project-20261208-10">
+  <link rel="stylesheet" href="editions.css?v=project-20261208-10">
   <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
-  <script type="module" src="workbench.mjs?v=project-20261208-9"></script>
+  <script type="module" src="workbench.mjs?v=project-20261208-10"></script>
 </head>
 <body data-edition="batch">
   <svg width="0" height="0" aria-hidden="true" class="photo-filters" xmlns="http://www.w3.org/2000/svg"><defs id="photo-filters"></defs></svg>
@@ -35,11 +35,18 @@
       </section>
 <section id="settings" class="panel settings" aria-label="Параметры изделия">
         <section id="dimension-block"><h2>Размер</h2><p class="muted" id="dimension-tip">Допустимый диапазон указан под каждым полем.</p>
-          <div class="presets" id="presets"></div><div id="dimensions" class="fields"></div><div class="dimension-confirm"><button id="confirm-dimensions" type="button" aria-pressed="false">Подтвердить размер</button><span id="size-status" role="status"></span></div></section>
+          <div class="presets" id="presets"></div><div id="dimensions" class="fields"></div></section>
         <section id="finish-block"><h2>Покрытие и количество</h2><div id="finishes" class="swatches" role="group" aria-label="Цвет покрытия"></div><p id="finish-name" class="muted"></p>
           <div class="fields close-fields"><label id="thickness-field">Толщина листа<select id="thickness"><option value="">По спецификации</option><option value="0.45">0,45 мм</option><option value="0.5">0,50 мм</option><option value="0.7">0,70 мм</option><option value="1">1,00 мм</option></select></label>
           <label>Количество, шт.<input id="qty" type="number" min="1" max="99" step="1" value="1" inputmode="numeric"></label></div>
         </section>
+<section id="addons-block" hidden aria-labelledby="addons-title">
+<h2 id="addons-title">Допы</h2>
+<div class="addon-list">
+<label class="addon-option"><input id="addon-mesh" type="checkbox"><span><strong>Добавить сетку</strong></span></label>
+<label class="addon-option"><input id="addon-screen" type="checkbox" aria-describedby="addon-screen-help"><span><strong>Добавить экран</strong><small id="addon-screen-help">Цветной упор на кирпичную кладку. Вид снизу.</small></span></label>
+<label class="addon-option"><input id="addon-outlet" type="checkbox" aria-describedby="addon-outlet-help"><span><strong>Выпуск для дыма</strong><small id="addon-outlet-help">При выборе автоматически добавится экран.</small></span></label>
+</div><p id="outlet-scheme" class="muted addon-scheme" hidden>Проход и верхний колпак показаны схематично. Исполнение уточняется при расчёте.</p></section>
         <div class="step-actions" id="step-actions" hidden><button id="back" type="button">Назад</button><button class="primary" id="next" type="button">Далее</button></div>
         <p id="validation" class="validation" role="status" hidden></p>
       </section>
@@ -49,7 +56,7 @@
         <div id="stage"><p id="stage-note" role="status">Готовим модель…</p></div>
         <div class="view-tools" aria-label="Управление видом">
           <button data-view="front" type="button">3/4</button><button data-view="elevation" type="button">Спереди</button><button data-view="top" type="button">Сверху</button>
-          <button data-view="side" type="button">Сбоку</button><button data-view="out" type="button" aria-label="Уменьшить масштаб">−</button><button data-view="in" type="button" aria-label="Увеличить масштаб">+</button>
+          <button data-view="bottom" type="button">Снизу</button><button data-view="side" type="button">Сбоку</button><button data-view="out" type="button" aria-label="Уменьшить масштаб">−</button><button data-view="in" type="button" aria-label="Увеличить масштаб">+</button>
         </div>
         </div><div class="recap">
           <div class="product-meta" id="product-meta"></div><h2 id="product-name"></h2>

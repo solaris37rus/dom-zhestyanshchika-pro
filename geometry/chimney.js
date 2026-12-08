@@ -26,7 +26,9 @@ function panel(part,face,t=.8){
  let n=norm(cross(sub(face[1],face[0]),sub(face[2],face[0])));
  t=part.sheet??t;
  let f=face.map(a=>sub(a,mul(n,t)));const a=verts(part,face),b=verts(part,f),k=face.length;
- cap(part,a,k);cap(part,b,k,true);
+ cap(part,a,k);
+ if(!part.coatedInside)for(let j=0;j<k-2;j++)(part.reverseFaces??=[]).push(part.i.length+j*3);
+ cap(part,b,k,true);
  for(const [i,j] of edges(k))part.i.push(a+j,a+i,b+i,a+j,b+i,b+j);
 }
 function ring(part,w,d,y,w2,d2,y2,t=.85) {
@@ -54,7 +56,7 @@ function wire(part,a,b,r=.9,N=6){
 function fold(part,section,length,t=.9){
  for(let k=0;k<section.length-1;k++){
   const [x,y]=section[k],[u,v]=section[k+1];
-  panel(part,[[x,y,-length/2],[u,v,-length/2],[u,v,length/2],[x,y,length/2]],t);
+  panel(part,[[x,y,-length/2],[x,y,length/2],[u,v,length/2],[u,v,-length/2]],t);
  }
 }
 function screw(part,a,r=2.2){
@@ -68,7 +70,26 @@ function finish(name){
  if(/нержав/.test(s))return {color:"#c1cbd2",metal:.88,rough:.25};
  return {color:"#a0a9ae",metal:.87,rough:.45};
 }
-function hip(body,seams,w,d,y,h){
+function clipRoofFace(face,axis,sign,half,keepOpening){
+ const clipped=[];
+ const distance=p=>(sign*p[axis]-half)*(keepOpening?1:-1);
+ for(let i=0;i<face.length;i++){
+  const a=face[i],b=face[(i+1)%face.length], an=distance(a),bn=distance(b);
+  if(an<0)clipped.push(a);
+  if((an<0)!==(bn<0))clipped.push(mix(a,b,an/(an-bn)));
+ }
+ return clipped;
+}
+function roofPanels(body,face,opening){
+ if(!opening){panel(body,face,1.05);return;}
+ let remaining=face;
+ for(const [axis,sign] of [[0,1],[0,-1],[2,1],[2,-1]]){
+  const exposed=clipRoofFace(remaining,axis,sign,opening,false);
+  if(exposed.length>2)panel(body,exposed,1.05);
+  remaining=clipRoofFace(remaining,axis,sign,opening,true);
+ }
+}
+function hip(body,seams,w,d,y,h,opening=0){
  const base=rectangle(w,d,y),s=Math.abs(w-d)/2;
  const ridged=s>2;
  let A=w>=d?[-s,y+h,0]:[0,y+h,-s],B=w>=d?[s,y+h,0]:[0,y+h,s];
@@ -78,16 +99,26 @@ function hip(body,seams,w,d,y,h){
  ]:[
   [base[0],base[1],B,A],[base[1],base[2],B],[base[2],base[3],A,B],[base[3],base[0],A]
  ];
- for(const r of roofs)panel(body,r,1.05);
+ for(const face of roofs)roofPanels(body,face,opening);
  ring(body,w,d,y-15,w,d,y,1);
  ring(body,w-5,d-5,y-17,w,d,y-15,.85);
  for(const [i,j] of edges(4)){
   bar(seams,shift(base[i],-13.8),shift(base[j],-13.8),2.7,2.1);
   let p=ridged?(w>=d?(i<2?A:B):(i===0||i===3?A:B)):A;
-  const a=shift(mix(base[i],p,.022),1.25),b=shift(p,1.25);
+  const a=shift(mix(base[i],p,.022),1.25);
+  if(opening&&Math.max(Math.abs(p[0]),Math.abs(p[2]))<opening){
+   const end=Math.max(...[0,2].map(axis=>(Math.abs(base[i][axis])-opening)/(Math.abs(base[i][axis])-Math.abs(p[axis]))));
+   p=mix(base[i],p,end);
+  }
+  const b=shift(p,1.25);
   bar(seams,a,b,4,.9);bar(seams,shift(a,1),shift(b,1),1.1,2.5);
  }
- if(ridged){bar(seams,shift(A,1.45),shift(B,1.45),5,1.4);bar(seams,shift(A,2.9),shift(B,2.9),1.3,1.8);}
+ const ridge=(a,b)=>{bar(seams,shift(a,1.45),shift(b,1.45),5,1.4);bar(seams,shift(a,2.9),shift(b,2.9),1.3,1.8);};
+ if(ridged&&!opening)ridge(A,B);
+ if(ridged&&opening<s&&opening>0){
+  ridge(A,mix(A,B,(s-opening)/(2*s)));
+  ridge(mix(A,B,(s+opening)/(2*s)),B);
+ }
 }
 function foldedSupports(part,fast,w,d,y0,y1,reach,width){
  const corners=rectangle(w-10,d-10,y0);
@@ -195,6 +226,46 @@ function crossGrille(frames,blades,w,d,y0,y1){
   }
  }
 }
+function collarCorners(w,d){return [Math.atan2(d,w),Math.atan2(d,-w),Math.atan2(-d,-w),Math.atan2(-d,w)];}
+const TWO_PI=Math.PI*2;
+function collarAngles(w,d){
+ const angles=Array.from({length:48},(_,i)=>i*TWO_PI/48);
+ return [...new Set([...angles,...collarCorners(w,d).map(a=>(a+TWO_PI)%TWO_PI)].map(a=>Math.round(a*1e6)/1e6))].sort((a,b)=>a-b);
+}
+function circularPoint(radius,y,angle){return [radius*Math.cos(angle),y,radius*Math.sin(angle)];}
+function collarSurface(part,w,d,y,r){
+ const angles=collarAngles(w,d);
+ const outer=a=>circularPoint(1/Math.max(Math.abs(Math.cos(a))/(w/2),Math.abs(Math.sin(a))/(d/2)),y,a);
+ for(const [i,j] of edges(angles.length)){
+  const a=angles[i],b=angles[j];
+  panel(part,[outer(b),outer(a),circularPoint(r,y,a),circularPoint(r,y,b)]);
+ }
+}
+function chimneyScreen(part,w,d,seat,r){
+ const screen=create(part.color,part.metal,part.rough);
+ screen.sheet=part.sheet;screen.coatedInside=true;screen.role="screen";
+ const width=w-10,depth=d-10;
+ ring(screen,width,depth,seat-9,width,depth,seat);
+ if(r)collarSurface(screen,width,depth,seat,r);
+ else ring(screen,width,depth,seat,width*.59,depth*.59,seat);
+ return screen;
+}
+function chimneyPassage(part,hardware,seat,peak,r){
+ const passage=create(part.color,part.metal,part.rough);
+ passage.sheet=part.sheet;passage.role="outlet";
+ const upper=peak+r*.71, angle=Array.from({length:48},(_,i)=>i*TWO_PI/48);
+ for(const [i,j] of edges(angle.length)){
+  const a=angle[i],b=angle[j];
+  panel(passage,[circularPoint(r,seat-11,a),circularPoint(r,upper,a),circularPoint(r,upper,b),circularPoint(r,seat-11,b)]);
+ }
+ collarSurface(passage,r*2+26,r*2+26,peak+1,r);
+ const cap=create(part.color,part.metal,part.rough);
+ cap.sheet=part.sheet;cap.role="outletCap";
+ const capBase=upper+r*.60+15;
+ for(const p of rectangle(r*1.45,r*1.45,upper-3))bar(passage,p,rest(p,capBase-2),5,5);
+ hip(cap,hardware,r*2.55,r*2.55,capBase,r*.36);
+ return [passage,cap];
+}
 function capBands(part,w,d,y0,y1){
  const bandWidth=28, bands=4, interval=(y1-y0)/bands;
  const stack=[];
@@ -286,14 +357,20 @@ export function chimney(p){
    bands.push(...capBands(part,w+36,d+36,base+16,roof-10));
    components.flashing=flashing;
   }
-  hip(part,details,w+over*2,d+over*2,roof,hh);
-  if(type==="mesh"){
+  const outlet=p.addons?.outlet?Math.min(71,w*.18,d*.18):0;
+  hip(part,details,w+over*2,d+over*2,roof,hh,outlet?outlet+2:0);
+  const extras=[];
+  if(p.addons?.screen||outlet)extras.push(chimneyScreen(part,w,d,base-11,outlet));
+  if(outlet)extras.push(...chimneyPassage(part,details,base-11,roof+hh,outlet));
+  if(p.addons?.mesh??(type==="mesh")){
    const meshRails=create(color,metal,rough);
-   const supports=create(color,metal,rough);
-   supports.sheet=part.sheet;
    meshFrame(meshRails,wireMat,hardware,w-24,d-24,base+9,roof-23);
    components.meshRails=meshRails;
    components.mesh=wireMat;
+  }
+  if(type==="mesh"){
+   const supports=create(color,metal,rough);
+   supports.sheet=part.sheet;
    components.curvedSupports=supports;
    visibleFasteners(hardware,w+over*2,d+over*2,roof-8,3);
    const offset=Math.min(8.5,over/3);
@@ -317,7 +394,7 @@ export function chimney(p){
    }
   }
   for(const [role,component] of Object.entries(components))component.role=role;
-  return {family:"chimney-cap-"+type,parts:centered([part,details,inner,hardware,...Object.values(components),...bands]),datum};
+  return {family:"chimney-cap-"+type,parts:centered([part,details,inner,hardware,...Object.values(components),...bands,...extras]),datum};
  }else if(isChimney&&/кожух|kozhux/.test(s)){
   const H=field("height",380), ornament=/deco|фигур/.test(s), standing=/seam|фальц/.test(s);
   ring(part,w,d,0,w,d,H-15);
@@ -336,6 +413,7 @@ export function chimney(p){
    for(const band of capBands(part,w,d,H+5,H+clearance-9)) {
     const offset=part.v.length/3;
     for(const position of band.v)part.v.push(position);
+    for(const start of band.reverseFaces??[])(part.reverseFaces??=[]).push(part.i.length+start);
     for(const index of band.i)part.i.push(offset+index);
    }
   }

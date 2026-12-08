@@ -19,7 +19,7 @@ function partsCenter(parts){
 }
 function shell(rows,sides,point,options){
  const {closed=false,reverse=false,color,metal=.38,rough=.37,keep}=options;
- const v=[],i=[],n=(rows+1)*sides;
+ const v=[],i=[],reverseFaces=[],n=(rows+1)*sides;
  for(let face=0;face<2;face++)for(let row=0;row<=rows;row++)for(let j=0;j<sides;j++)v.push(...point(row,j,face));
  const quad=(a,b,c,d,flip=false)=>{
    if(flip!==reverse)i.push(a,c,b,a,d,c);else i.push(a,b,c,a,c,d);
@@ -28,7 +28,9 @@ function shell(rows,sides,point,options){
  for(let row=0;row<rows;row++)for(let j=0;j<last;j++){
    if(keep&&!keep(row,j))continue;
    const k=(j+1)%sides,a=row*sides+j,b=row*sides+k,c=b+sides,d=a+sides;
-   quad(a,b,c,d);quad(a+n,b+n,c+n,d+n,true);
+   quad(a,b,c,d);
+   reverseFaces.push(i.length,i.length+3);
+   quad(a+n,b+n,c+n,d+n,true);
  }
  for(let j=0;j<last;j++){
    const k=(j+1)%sides,l=rows*sides;
@@ -38,7 +40,7 @@ function shell(rows,sides,point,options){
    const a=row*sides,b=a+last;
    quad(a,a+sides,a+sides+n,a+n);quad(b,b+sides,b+sides+n,b+n,true);
  }
- return {v,i,color,metal,rough};
+ return {v,i,reverseFaces,color,metal,rough};
 }
 function extrudedProfile(profile,length,color,rough=.39){
  const sides=profile.length;
@@ -151,14 +153,15 @@ function ringY(rows,color,rough=.37){
  },{closed:true,reverse:true,color,rough});
 }
 function cappedDisk(profile,length,color){
- const n=profile.length,v=[],i=[];
+ const n=profile.length,v=[],i=[],reverseFaces=[];
  for(const x of [-length*.5,length*.5])for(const [y,z] of profile)v.push(x,y,z);
  v.push(-length*.5,-12,0,length*.5,-12,0);
  for(let j=0;j<n;j++){
   const k=(j+1)%n;
+  reverseFaces.push(i.length+3);
   i.push(2*n,k,j,2*n+1,j+n,k+n,j,k+n,j+n,j,k,k+n);
  }
- return {v,i,color,metal:.38,rough:.48};
+ return {v,i,reverseFaces,color,metal:.38,rough:.48};
 }
 function connector(p,color,plug){
  const r=value(p,"diameter",125)*.52,H=r*1.25,L=plug?17:value(p,"depth",75),T=.86;

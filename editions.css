@@ -157,7 +157,7 @@ body[data-edition="batch"] .project-flow{display:grid;grid-template-columns:minm
 #project-editor,.ledger{min-width:0;overflow:hidden;background:var(--panel);border:1px solid var(--line);border-radius:8px}
 #project-editor .flow-head{border-bottom:1px solid var(--line);background:#eef4f1}
 #project-editor .flow-head #flow-progress{padding:10px 12px 0}
-#project-editor .wizard-steps{grid-template-columns:repeat(2,minmax(0,1fr));padding:6px 12px 9px}
+#project-editor .wizard-steps{grid-template-columns:repeat(var(--step-count,2),minmax(0,1fr));padding:6px 12px 9px}
 #project-editor .wizard-steps button{min-height:31px}
 .editor-head{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 12px;border-bottom:1px solid var(--line);background:#f5f6f2;font-size:12px}
 #project-editor .selection,#project-editor .settings{border:0;border-radius:0;padding:10px 12px}
@@ -178,10 +178,15 @@ body[data-edition="batch"] #project-editor [data-photo-style=studio] img{width:1
 #project-editor .presets{margin:5px 0;gap:4px}
 #project-editor .presets button{min-height:27px;padding:3px 6px;font-size:11px}
 #project-editor .settings section+section{margin-top:10px;padding-top:8px}
-.dimension-confirm{display:flex;align-items:center;gap:8px;margin-top:8px}
-.dimension-confirm button{font-size:12px}
-.dimension-confirm button[aria-pressed=true]{background:#e4efdf;border-color:#9db298}
-#size-status{color:#355940;font-size:11px}
+.addon-list{display:grid;gap:6px;margin:8px 0 3px}
+.addon-option{display:flex;align-items:flex-start;gap:10px;min-height:43px;padding:9px 10px;border:1px solid var(--line);border-radius:5px;background:#f7faf8;cursor:pointer}
+.addon-option input{appearance:auto;accent-color:#26483d;flex:0 0 auto;width:17px;height:17px;min-height:0;padding:0;margin:2px 0 0}
+.addon-option strong{font-size:13px}
+.addon-option small{display:block;font-size:11px;color:var(--muted);margin-top:2px}
+.addon-option:has(input:checked){background:#edf5ef;border-color:#9fb8a7}
+.addon-option:has(input:disabled){background:#ecefed;border-color:#c9d0cc;color:#52605c;cursor:default}
+.addon-option input:disabled{accent-color:#82908a}
+.addon-scheme{margin-top:8px}
 #project-editor .step-actions{justify-content:flex-end;margin-top:8px}
 #project-editor #back{margin-right:auto}
 body[data-edition="batch"] .project-flow>.preview{grid-area:1/2;position:sticky;top:12px;border-radius:8px}

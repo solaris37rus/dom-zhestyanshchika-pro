@@ -1,5 +1,5 @@
-import {paints, meshFor, defaultValues} from './workbench-mesh.mjs?v=project-20261208-9';
-import {createViewer} from './viewer.mjs?v=project-20261208-9';
+import {paints, meshFor, defaultValues} from './workbench-mesh.mjs?v=project-20261208-10';
+import {createViewer} from './viewer.mjs?v=project-20261208-10';
 
 const $ = id => document.getElementById(id);
 const $$ = query => [...document.querySelectorAll(query)];
@@ -18,15 +18,18 @@ const reviewStep=['Сводка',['review-block']];
 const flows={
   fast:[['Модель',['selection'],'К параметрам'],['Размеры и покрытие',['dimension-block','finish-block'],'Проверить заказ'],['Заказ',['review-block']]],
   wizard:[modelStep,sizeStep,finishStep,reviewStep],
-  batch:[['Модель',['selection'],'Подтвердить'],['Размеры и покрытие',['dimension-block','finish-block'],'Подтвердить покрытие']],
+  batch:[['Модель',['selection'],'Подтвердить'],['Размеры и покрытие',['dimension-block','finish-block'],'Подтвердить'],['Допы',['addons-block'],'Подтвердить']],
   drawing:[modelStep,sizeStep,['Покрытие',['finish-block'],'К эскизу'],['Эскиз',['attachments'],'К черновику'],['Черновик',['review-block']]],
 };
-const flow=flows[mode], lastStep=flow.length-1;
+const flow=flows[mode];
+const canAddOptions=product=>project&&['smoke','smokeMesh','smokeGrille','smokeTrim'].includes(product?.model);
+const lastStep=()=>project&&!canAddOptions(state?.p)?flow.length-2:flow.length-1;
+const addonTitles={mesh:'Сетка',screen:'Экран',outlet:'Выпуск для дыма'};
 const stepPanels=[...new Set(flow.flatMap(([,panels])=>panels))];
 const previewButtons=$$('[data-view]');
 let inventory, structure, edition, photos, viewer, products, state, attachment, attachmentURL, renderFrame;
 let step=0, furthestStep=0, compareZinc=false, showAll=fromCatalog||query.has('q')||query.has('section'), limit=24, editing=null;
-let rows=[], basket=new Map(), draft='', lastMeshKey='', confirmedSize='';
+let rows=[], basket=new Map(), draft='', lastMeshKey='';
 const priceOf=p=>{
   const raw=String(p?.price??'');
   return p?.kind==='sku'&&/^\d[\d\s]*(?:[.,]\d{1,2})?\s*₽$/.test(raw)?Number(raw.replace(/[\s₽]/g,'').replace(',','.')):0;
@@ -55,7 +58,7 @@ function storage(key,value) {
 }
 const fold=text=>String(text??'').toLowerCase().replace(/ё/g,'е').replace(/(\d)\s*[×xх]\s*(\d)/g,'$1 $2').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 const balance=fields=>fields.every(f=>fits(f,state.values[f.key]));
-const amount=s=>priceOf(s.p)&&s.finish===s.p.finish&&(s.thickness===null||s.thickness===s.p.sheet)&&s.p.fields.every(f=>s.values[f.key]===f.value)?priceOf(s.p)*s.qty:0;
+const amount=s=>!hasOptionalAddons(s)&&priceOf(s.p)&&s.finish===s.p.finish&&(s.thickness===null||s.thickness===s.p.sheet)&&s.p.fields.every(f=>s.values[f.key]===f.value)?priceOf(s.p)*s.qty:0;
 function photosFor(product) {
   const result=(photos[product.productKey]??[]).map(photo=>({...photo,src:'photos/'+photo.file+'?v='+build}));
   if(result.length||product.kind!=='sku')return result;
@@ -105,12 +108,26 @@ function photoFrame(entry, name, finish='') {
 }
 const notation=(value,unit)=>fmt.format(value)+(unit==='°'?'°':' '+unit);
 const line=s=>s.p.fields.filter(f=>Number.isFinite(s.values[f.key])).map(f=>notation(s.values[f.key],f.unit)).slice(0,3).join(' · ');
+function effectiveAddons(s) {
+  if(!canAddOptions(s.p))return null;
+  const {mesh,screen,outlet}=s.addons;
+  return {mesh,screen:screen||outlet,outlet};
+}
+function hasOptionalAddons(s) {
+  const addons=effectiveAddons(s);
+  return Boolean(addons&&(addons.screen||addons.outlet||addons.mesh!==(s.p.model==='smokeMesh')));
+}
+function addonLabels(s) {
+  const addons=effectiveAddons(s);
+  return addons?Object.entries(addons).filter(([,selected])=>selected).map(([key])=>addonTitles[key]):[];
+}
 const breakdown=s=>[
   s.p.name, 'Позиция '+s.p.productKey,
   ...(s.p.material?['Материал по карточке — '+s.p.material]:[]),
   ...s.p.fields.filter(f=>Number.isFinite(s.values[f.key])).map(f=>f.label+' — '+notation(s.values[f.key],f.unit)),
   ...(!s.p.spec?.supply?['Покрытие — '+(paints[s.finish]?.[0]??s.finish)]:[]),
   ...((s.p.activeThickness||s.p.sheet)?['Толщина — '+(s.thickness||s.p.sheet?notation(s.thickness||s.p.sheet,'мм'):'по спецификации')]:[]),
+  ...addonLabels(s).map(label=>'Допы — '+label),
   'Количество — '+s.qty+' шт.',
   amount(s)?'Сумма по каталогу — '+money.format(amount(s)):'Стоимость — по запросу'
 ];
@@ -118,7 +135,7 @@ function download(text,name,mime='text/plain;charset=utf-8') {
   const url=URL.createObjectURL(new Blob([text],{type:mime}));
   const a=link('',url);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);
 }
-function newState(p) {return {p,values:defaultValues(p),finish:p.finish,thickness:null,qty:1};}
+function newState(p) {return {p,values:defaultValues(p),finish:p.finish,thickness:null,qty:1,addons:{mesh:p.model==='smokeMesh',screen:false,outlet:false}};}
 function cleanState(row) {
   const p=products.get(row?.productKey);
   if(!p)return null;
@@ -130,10 +147,14 @@ function cleanState(row) {
   if(Object.hasOwn(paints,row.finish))s.finish=row.finish;
   if(p.activeThickness&&[.45,.5,.7,1].includes(row.thickness))s.thickness=row.thickness;
   if(Number.isInteger(row.qty)&&row.qty>0&&row.qty<=99)s.qty=row.qty;
+  if(canAddOptions(p))for(const key of Object.keys(s.addons)){
+    if(typeof row.addons?.[key]==='boolean')s.addons[key]=row.addons[key];
+  }
   return s;
 }
 function record(s) {
-  return {productKey:s.p.productKey,values:{...s.values},finish:s.finish,thickness:s.thickness,qty:s.qty};
+  return {productKey:s.p.productKey,values:{...s.values},finish:s.finish,thickness:s.thickness,qty:s.qty,
+    ...(canAddOptions(s.p)?{addons:{...s.addons}}:{})};
 }
 function fits(f,value) {
   return Number.isFinite(value)&&value>=f.min&&value<=f.max&&(!f.options||f.options.includes(value))&&
@@ -151,7 +172,6 @@ function refresh() {
 function select(p,next=null) {
   if(!p)return;
   editing=next;
-  confirmedSize='';
   compareZinc=false;
   state=next!==null&&rows[next]?.productKey===p.productKey?cleanState(rows[next]):newState(p);
   if(!state)return;
@@ -328,6 +348,8 @@ function paintRecap() {
   if(!p.spec?.supply)props.push(['Покрытие',paints[s.finish]?.[0]??s.finish]);
   if(p.activeThickness||p.sheet)props.push(['Толщина',s.thickness||p.sheet?notation(s.thickness||p.sheet,'мм'):'По спецификации']);
   props.push(['Количество',s.qty+' шт.']);
+  const extras=addonLabels(s);
+  if(extras.length)props.push(['Допы',extras.join(' · ')]);
   $('summary').replaceChildren(...props.flatMap(([l,v])=>[element('dt',l),element('dd',v)]));
   const available=photosFor(p);
   if($('photos').dataset.for!==p.productKey){
@@ -358,16 +380,12 @@ function paintRecap() {
   const total=valid?amount(s):0;
   $('price-info').textContent=!valid?'Проверьте введённые значения':total?'По каталогу · '+money.format(total):'Стоимость по запросу';
   if(project){
-    const sizeValid=validProjectSize();
-    const sizeAccepted=sizeValid&&confirmedSize===JSON.stringify(s.values);
-    $('confirm-dimensions').disabled=!sizeValid;
-    $('confirm-dimensions').setAttribute('aria-pressed',String(sizeAccepted));
-    $('size-status').textContent=sizeAccepted?'Размер подтверждён':'';
-    $('next').disabled=step===lastStep&&(!valid||!sizeAccepted);
+    paintProjectAddons();
+    $('next').disabled=step>0&&!valid;
   }else{
     const request=$('request');
     request.textContent=drawing?'Собрать черновик':total?'В корзину':'Запросить расчёт';
-    request.hidden=step!==lastStep;
+    request.hidden=step!==lastStep();
     request.disabled=!valid;
     $('next').disabled=!valid;
   }
@@ -378,10 +396,18 @@ function scheduleMesh() {
   renderFrame=requestAnimationFrame(()=>{
     const s=state;
     const finish=compareZinc?'zinc':s.finish;
-    const signature=JSON.stringify([s.p.productKey,s.values,finish,s.thickness]);
+    const addons=effectiveAddons(s);
+    const signature=JSON.stringify([s.p.productKey,s.values,finish,s.thickness,addons]);
     if(signature===lastMeshKey)return;
     lastMeshKey=signature;
-    viewer.show(meshFor(s.p,s.values,finish,s.thickness??s.p.sheet),s.p);
+    const geometry=meshFor(s.p,s.values,finish,s.thickness??s.p.sheet,addons);
+    viewer.show(geometry,s.p);
+    if(project){
+      const roles=new Set(geometry?.parts.map(part=>part.role));
+      $('stage').dataset.meshHasNet=String(roles.has('mesh'));
+      $('stage').dataset.meshHasScreen=String(roles.has('screen'));
+      $('stage').dataset.meshHasOutlet=String(roles.has('outlet')&&roles.has('outletCap'));
+    }
     $('stage').dataset.meshKey=s.p.productKey;
     $('stage').dataset.finish=finish;
   });
@@ -391,13 +417,16 @@ function setStep(value,focus=false) {
   furthestStep=Math.max(furthestStep,step);
   const [label,panels,next]=flow[step];
   $('workbench').dataset.step=step;
-  $('flow-progress').textContent='Шаг '+(step+1)+' из '+flow.length+' · '+label;
+  const stepCount=lastStep()+1;
+  $('flow-progress').textContent='Шаг '+(step+1)+' из '+stepCount+' · '+label;
+  if(project)$('steps').style.setProperty('--step-count',stepCount);
   for(const id of stepPanels)$(id).hidden=!panels.includes(id);
   $('back').hidden=step===0;
-  $('next').hidden=!project&&step===lastStep;
+  $('next').hidden=!project&&step===lastStep();
   $('next').textContent=next??'';
   for(const [i,b] of [...$('steps').children].entries()){
     if(i===step)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current');
+    b.hidden=i>=stepCount;
     b.disabled=i>furthestStep;
   }
   if(compareZinc&&!panels.includes('finish-block')){
@@ -406,8 +435,13 @@ function setStep(value,focus=false) {
   if(state)paintRecap();
   if(focus)$('flow-progress').focus();
 }
-function validProjectSize(){
-  return balance(state.p.fields)&&$('dimension-block').querySelector('[aria-invalid="true"]')===null;
+function paintProjectAddons(){
+  const addons=effectiveAddons(state);
+  if(!addons)return;
+  for(const [key,checked] of Object.entries(addons))$('addon-'+key).checked=checked;
+  $('addon-screen').disabled=addons.outlet;
+  $('addon-screen-help').textContent=addons.outlet?'Экран обязателен для выпуска дыма.':'Цветной упор на кирпичную кладку. Вид снизу.';
+  $('outlet-scheme').hidden=!addons.outlet;
 }
 function paintProject() {
   if(!project)return;
@@ -420,7 +454,7 @@ function paintProject() {
     const row=element('li','','line');
     const info=element('div','','ledger-item');
     const name=element('strong',s.p.name);
-    const attributes=[line(s),paints[s.finish]?.[0],s.qty+' шт.'].filter(Boolean).join(' · ');
+    const attributes=[line(s),paints[s.finish]?.[0],s.qty+' шт.',...addonLabels(s)].filter(Boolean).join(' · ');
     const details=element('small',attributes);
     name.title=s.p.name;
     details.title=attributes;
@@ -452,12 +486,12 @@ function openProject(product,index=null,focus=true){
   setStep(index===null?0:1,focus);
 }
 function saveProject(){
-  if(!validForAction()||!validProjectSize()||confirmedSize!==JSON.stringify(state.values))return;
+  if(!validForAction())return;
   const isNew=editing===null;
   if(isNew)rows.push(record(state));else rows[editing]=record(state);
   storage(projectKey,rows);paintProject();
   if(isNew)$('project-list').scrollTop=$('project-list').scrollHeight;
-  confirmedSize='';editing=null;furthestStep=0;
+  editing=null;furthestStep=0;
   paintEditorStatus();
   setStep(0);
   $('project-new').focus({preventScroll:true});
@@ -495,7 +529,7 @@ function initProjectRequest(){
         const url=new URL(endpoint,location.href);
         if(url.origin!==location.origin)throw Error('Endpoint must be hosted with the configurator');
         const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},
-          body:JSON.stringify({...fields,positions:selections.map(s=>({...record(s),name:s.p.name})),message})});
+          body:JSON.stringify({...fields,positions:selections.map(s=>({...record(s),name:s.p.name,...(canAddOptions(s.p)?{addons:effectiveAddons(s)}:{})})),message})});
         if(!response.ok)throw Error('Request failed');
         setStatus('Запрос отправлен.');form.reset();
       }catch{setStatus('Запрос не отправился. Проверьте соединение и попробуйте ещё раз.');}
@@ -507,7 +541,7 @@ function initProjectRequest(){
       const sizes=s.p.fields.map(f=>f.key+' '+notation(s.values[f.key],f.unit));
       const metal=s.thickness??s.p.sheet;
       return [(i+1)+'. '+s.p.name+' ['+s.p.productKey+']',
-        [...sizes,paints[s.finish]?.[0],metal&&'лист '+notation(metal,'мм'),s.qty+' шт.'].filter(Boolean).join(' · ')].join('\r\n');
+        [...sizes,paints[s.finish]?.[0],...addonLabels(s),metal&&'лист '+notation(metal,'мм'),s.qty+' шт.'].filter(Boolean).join(' · ')].join('\r\n');
     });
     const detailed=email(message);
     const fullEmail=detailed.length<=1900?detailed:email([header.join('\r\n'),...compact].join('\r\n\r\n'));
@@ -615,7 +649,7 @@ async function init() {
   });
   $('cart-open')?.addEventListener('click',()=>$('cart').showModal());
   $('request')?.addEventListener('click',()=>{
-    if(!validForAction()||step!==lastStep)return;
+    if(!validForAction()||step!==lastStep())return;
     if(!drawing&&amount(state)){addToCart(state.p,state.qty);$('cart').showModal();return;}
     draft=['Дом жестянщика · Черновик запроса расчёта',''];
     draft.push(...breakdown(state));
@@ -637,9 +671,10 @@ async function init() {
   if(project){
     $('project-new').addEventListener('click',()=>openProject(initialProduct));
     $('editor-cancel').addEventListener('click',()=>openProject(initialProduct));
-    $('confirm-dimensions').addEventListener('click',()=>{
-      if(!validProjectSize())return;
-      confirmedSize=JSON.stringify(state.values);paintRecap();
+    for(const key of Object.keys(addonTitles))$('addon-'+key).addEventListener('change',event=>{
+      if(!canAddOptions(state.p)||event.target.disabled)return;
+      state.addons[key]=event.target.checked;
+      refresh();
     });
     initProjectRequest();
     if(window.parent!==window){
@@ -670,8 +705,8 @@ async function init() {
   })));
   $('back').addEventListener('click',()=>setStep(step-1,true));
   $('next').addEventListener('click',()=>{
-    if(project&&step===lastStep){saveProject();return;}
-    if(step<lastStep&&(project||validForAction()))setStep(step+1,true);
+    if(project&&step===lastStep()){saveProject();return;}
+    if(step<lastStep()&&(project&&step===0||validForAction()))setStep(step+1,true);
   });
   setStep(0);
 }

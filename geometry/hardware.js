@@ -9,7 +9,7 @@ const panelI=[4,5,6,4,6,7,0,2,1,0,3,2,0,1,5,0,5,4,1,2,6,1,6,5,2,3,7,2,7,6,3,0,4,
 function panel(p,q,t,m=steel){
  const n=mul(unit(cross(sub(q[1],q[0]),sub(q[2],q[0]))),t/2);
  if(!length(n))return;
- p.push({v:[...q.map(v=>sub(v,n)),...q.map(v=>add(v,n))].flat(),i:panelI.slice(),...m});
+ p.push({v:[...q.map(v=>sub(v,n)),...q.map(v=>add(v,n))].flat(),i:panelI.slice(),reverseFaces:[6,9],...m});
 }
 function box(p,c,w,h,d,m=steel){
  const [x,y,z]=c;
@@ -22,17 +22,18 @@ function rod(p,a,b,w,d=w,m=steel){
  panel(p,[sub(a,u),add(a,u),add(b,u),sub(b,u)],length(v)*2,m);
 }
 function ring(p,{y=0,r=10,topR=r,height=5,hole=0,topHole=hole,steps=32,x=0,z=0,m=steel,rot=0}={}){
- const v=[], i=[], dy=height/2;
+ const v=[], i=[], reverseFaces=[], dy=height/2;
  for(let row=0;row<4;row++)for(let n=0;n<steps;n++){
   const a=rot+n*TAU/steps,rr=[r,topR,Math.max(hole,.001),Math.max(topHole,.001)][row];
   v.push(x+rr*Math.cos(a),y+(row%2?dy:-dy),z+rr*Math.sin(a));
  }
  for(let n=0;n<steps;n++){
   const k=(n+1)%steps,L=steps;
+  if(hole||topHole)reverseFaces.push(i.length+18,i.length+21);
   i.push(n,L+n,L+k,n,L+k,k, L+n,3*L+n,3*L+k,L+n,3*L+k,L+k,
     2*L+n,n,k,2*L+n,k,2*L+k,2*L+n,3*L+k,3*L+n,2*L+n,2*L+k,3*L+k);
  }
- p.push({v,i,...m});
+ p.push({v,i,reverseFaces,...m});
 }
 function rect(w,d,y,x=0,z=0){return [[x-w/2,y,z-d/2],[x+w/2,y,z-d/2],[x+w/2,y,z+d/2],[x-w/2,y,z+d/2]];}
 function rails(p,pts,w,depth=w,m=edge){for(let j=0;j<4;j++)rod(p,pts[j],pts[(j+1)%4],w,depth,m);}

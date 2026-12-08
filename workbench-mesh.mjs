@@ -1,7 +1,7 @@
-import {chimney} from './geometry/chimney.js?v=project-20261208-9';
-import {gutter} from './geometry/gutter.js?v=project-20261208-9';
-import {profiles} from './geometry/profiles.js?v=project-20261208-9';
-import {hardware} from './geometry/hardware.js?v=project-20261208-9';
+import {chimney} from './geometry/chimney.js?v=project-20261208-10';
+import {gutter} from './geometry/gutter.js?v=project-20261208-10';
+import {profiles} from './geometry/profiles.js?v=project-20261208-10';
+import {hardware} from './geometry/hardware.js?v=project-20261208-10';
 
 export const paints = {
   zinc: ['Оцинковка', '#acb5b9'], '7024': ['RAL 7024', '#484c53'],
@@ -18,12 +18,12 @@ export const paints = {
   metalPhoto: ['Серебристый по фото', '#acb5b9']
 };
 
-export function meshFor(product, values, finish, thickness) {
+export function meshFor(product, values, finish, thickness, addons) {
   const coating = paints[finish];
   const fields = product.fields.map(field => ({...field, value:values[field.key]}));
   const spec = {...product.spec, fields, length:values.length ?? product.spec?.length};
   const record = {...product, params:values, spec, thickness,
-    color:coating?.[1], finish};
+    color:coating?.[1], finish, addons};
   for (const make of [chimney, gutter, profiles, hardware]) {
     const mesh = make(record);
     if (mesh?.parts?.length) return mesh;

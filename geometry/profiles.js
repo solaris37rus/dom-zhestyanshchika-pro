@@ -61,13 +61,17 @@ function surface(p){
  return {color:/нерж|nerzh/.test(s)?'#cdd2d8':'#abb3b8',metal:.83,rough:.32};
 }
 function writer(finish){
- const v=[],i=[];
+ const v=[],i=[],reverseFaces=[];
  function face(...corners){
   const n=v.length/3;
   for(const p of corners)v.push(...p);
   for(let k=1;k+1<corners.length;k++)i.push(n,n+k,n+k+1);
  }
- return {face, part(){return {v,i,...finish};}};
+ function inside(...corners){
+  for(let index=0;index<corners.length-2;index++)reverseFaces.push(i.length+index*3);
+  face(...corners);
+ }
+ return {face, inside, part(){return {v,i,reverseFaces,...finish};}};
 }
 function unit(p,q){const x=q[0]-p[0], y=q[1]-p[1], h=Math.hypot(x,y);return [x/h,y/h];}
 function smoothBends(pts){
@@ -99,7 +103,7 @@ function shell(points, length, thickness, finish, zCenter=0) {
  const mesh=writer(finish);
  for(let j=0;j<max;j++){
   mesh.face(A(j,start),A(j,end),A(j+1,end),A(j+1,start));
-  mesh.face(B(j,start),B(j+1,start),B(j+1,end),B(j,end));
+  mesh.inside(B(j,start),B(j+1,start),B(j+1,end),B(j,end));
   mesh.face(A(j,start),A(j+1,start),B(j+1,start),B(j,start));
   mesh.face(A(j,end),B(j,end),B(j+1,end),A(j+1,end));
  }
@@ -120,7 +124,7 @@ function pipe(x,y,z,span,rx,ry,finish,wall){
   w.face(a,b,c,d);
   if(wall){
    const A=at(u,l,wall),B=at(v,l,wall),C=at(v,r,wall),D=at(u,r,wall);
-   w.face(A,D,C,B);w.face(a,A,B,b);w.face(c,C,D,d);
+   w.inside(A,D,C,B);w.face(a,A,B,b);w.face(c,C,D,d);
   }else{
    w.face([x,y,l],b,a);w.face([x,y,r],d,c);
   }
@@ -191,4 +195,3 @@ export function profiles(p){
  }
  return {family,parts,datum:key==='sill'||key==='baseDrip' ? [[section[1][0],0,-span/2],[section[2][0],0,span/2]] : undefined};
 }
-

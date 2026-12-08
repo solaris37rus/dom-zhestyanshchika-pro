@@ -1,8 +1,8 @@
 import * as T from 'three';
 import {OrbitControls} from './vendor/OrbitControls.js';
-import {sectionBounds} from './workbench-mesh.mjs?v=project-20261208-9';
+import {sectionBounds} from './workbench-mesh.mjs?v=project-20261208-10';
 
-const views = {front:[1.55,1.13,1.87],elevation:[0,.04,1],top:[0,1,.00001],side:[1,0,.00001]};
+const views = {front:[1.55,1.13,1.87],elevation:[0,.04,1],top:[0,1,.00001],bottom:[.26,-1,.37],side:[1,0,.00001]};
 function reflections(renderer) {
   const canvas=document.createElement('canvas');
   canvas.width=512; canvas.height=256;
@@ -21,6 +21,7 @@ function reflections(renderer) {
 }
 
 export function createViewer(host, buttons, note, badge) {
+  const silverBack=document.body.dataset.edition==='batch';
   let renderer, scene, camera, controls, object, contextLost=false, selected, magnification=1, referenceSpan=0;
   const fallback=document.createElement('img');
   fallback.className='fallback-image'; fallback.alt='Иллюстрация формы';
@@ -38,6 +39,10 @@ export function createViewer(host, buttons, note, badge) {
     scene.add(new T.HemisphereLight(0xf6f6ff,0x85857a,2.1));
     const key=new T.DirectionalLight(0xffefda,2.28);key.position.set(3,6,5);scene.add(key);
     const rim=new T.DirectionalLight(0xd9e9ff,1.05);rim.position.set(-5,3,-4);scene.add(rim);
+    if(silverBack){
+      const underside=new T.DirectionalLight(0xeaf2f7,1.38);
+      underside.position.set(1.5,-4,2.3);scene.add(underside);
+    }
     camera=new T.OrthographicCamera(-1,1,1,-1,.01,30);
     camera.position.set(...views.front);
     controls=new OrbitControls(camera,renderer.domElement);
@@ -93,6 +98,7 @@ export function createViewer(host, buttons, note, badge) {
     const sameProduct=selected?.[1]===p;
     selected=[mesh,p,ownerPhoto];
     if(mesh) {
+      if(silverBack)host.dataset.silverReverse=String(mesh.parts.some(part=>part.reverseFaces?.length));
       const measured=sectionBounds(mesh.parts);
       host.dataset.extents=JSON.stringify(measured.span);
       if(mesh.datum)host.dataset.datum=JSON.stringify(mesh.datum);
@@ -107,7 +113,11 @@ export function createViewer(host, buttons, note, badge) {
     host.dataset.renderer='webgl';
     if(object){
       scene.remove(object);
-      object.traverse(child=>{if(child.isMesh){child.geometry.dispose(); child.material.dispose();}});
+      object.traverse(child=>{
+        if(!child.isMesh)return;
+        child.geometry.dispose();
+        for(const material of [child.material].flat())material.dispose();
+      });
     }
     object=new T.Group();
     const {min,max,span}=sectionBounds(mesh.parts);
@@ -119,10 +129,22 @@ export function createViewer(host, buttons, note, badge) {
     for(const part of mesh.parts){
       const geom=new T.BufferGeometry();
       geom.setAttribute('position',new T.Float32BufferAttribute(part.v,3));
-      geom.setIndex(part.i);
-      geom.computeVertexNormals();
-      const material=new T.MeshStandardMaterial({color:part.color,metalness:part.metal??.44,roughness:part.rough??.4,side:T.DoubleSide});
-      object.add(new T.Mesh(geom,material));
+      const coat=new T.MeshStandardMaterial({color:part.color,metalness:part.metal??.44,roughness:part.rough??.4,side:T.DoubleSide});
+      if(silverBack&&part.reverseFaces?.length){
+        const starts=new Set(part.reverseFaces), back=[], front=[];
+        for(let i=0;i<part.i.length;i+=3){
+          const target=starts.has(i)?back:front;
+          target.push(part.i[i],part.i[i+1],part.i[i+2]);
+        }
+        geom.setIndex(front.concat(back));
+        geom.addGroup(0,front.length,0);geom.addGroup(front.length,back.length,1);
+        const silver=new T.MeshStandardMaterial({color:'#b5bfc3',metalness:.49,roughness:.46,side:T.DoubleSide});
+        geom.computeVertexNormals();
+        object.add(new T.Mesh(geom,[coat,silver]));
+      }else{
+        geom.setIndex(part.i);geom.computeVertexNormals();
+        object.add(new T.Mesh(geom,coat));
+      }
     }
     scene.add(object);
     camera.zoom=magnification;
@@ -134,6 +156,7 @@ export function createViewer(host, buttons, note, badge) {
     const view=button.dataset.view;
     if(views[view]){
       camera.position.set(...views[view]);
+      host.dataset.cameraView=view;
       controls.target.set(0,0,0);
       controls.update();
     } else {
