@@ -1,5 +1,5 @@
-import {paints, meshFor, defaultValues} from './workbench-mesh.mjs?v=workbench-20261207-5';
-import {createViewer} from './viewer.mjs?v=workbench-20261207-5';
+import {paints, meshFor, defaultValues} from './workbench-mesh.mjs?v=workbench-20261207-6';
+import {createViewer} from './viewer.mjs?v=workbench-20261207-6';
 
 const $ = id => document.getElementById(id);
 const $$ = query => [...document.querySelectorAll(query)];
@@ -14,7 +14,7 @@ const fmt = new Intl.NumberFormat('ru',{maximumFractionDigits:2});
 const stepNames=['Модель','Размеры','Комплектация','Сводка'];
 const previewButtons=$$('[data-view]');
 let inventory, structure, edition, photos, viewer, products, state, attachment, attachmentURL, renderFrame;
-let step=0, showAll=fromCatalog||query.has('q')||query.has('section'), limit=24, editing=null;
+let step=0, furthestStep=0, useDrawingModel=false, showAll=fromCatalog||query.has('q')||query.has('section'), limit=24, editing=null;
 let rows=[], basket=new Map(), draft='', lastMeshKey='';
 const priceOf=p=>{
   const raw=String(p?.price??'');
@@ -90,20 +90,16 @@ function validForAction() {return balance(state.p.fields)&&$('settings').querySe
 function refresh() {
   paintRecap();
   scheduleMesh();
-  if(editing!==null&&validForAction()){
-    rows[editing]=record(state);
-    storage(projectKey,rows);
-    paintProject();
-  }
 }
 function select(p,next=null) {
   if(!p)return;
   editing=next;
-  state=next===null?newState(p):cleanState(rows[next]);
+  state=next!==null&&rows[next]?.productKey===p.productKey?cleanState(rows[next]):newState(p);
   if(!state)return;
   clearInvalid();
-  paintInputs();paintTiles();paintRecap();paintProject();
+  paintInputs();paintTiles();paintRecap();
   scheduleMesh();
+  if(project||drawing&&!useDrawingModel)return;
   const url=new URL(location.href);
   for(const key of ['product','model','id'])url.searchParams.delete(key);
   url.searchParams.set('product',p.productKey);
@@ -119,8 +115,8 @@ function makeTile(p) {
   card.dataset.key=p.productKey;
   card.dataset.active=String(p===state.p);
   const b=button('',()=>{
-    if(studio&&step!==0)setStep(0);
-    select(p);
+    if(studio){furthestStep=0;setStep(0);}
+    select(p,project?editing:null);
   },'tile');
   b.setAttribute('aria-pressed',String(p===state.p));b.dataset.select=p.productKey;
   const owner=photosFor(p)[0];
@@ -277,11 +273,16 @@ function paintRecap() {
   const valid=validForAction();
   const total=valid?amount(s):0;
   $('price-info').textContent=!valid?'Проверьте введённые значения':total?'По каталогу · '+money.format(total):'Стоимость по запросу';
-  $('request').textContent=total?'В корзину':'Запросить расчёт';
-  $('request').disabled=!valid;
-  $('add-position').disabled=!valid;
-  $('add-position').textContent=editing===null?'Добавить позицию':'Готово · новая позиция';
+  const request=$('request');
+  request.textContent=drawing&&(!fromCatalog||!useDrawingModel)?'Собрать черновик':total?'В корзину':'Запросить расчёт';
+  request.hidden=(studio&&step<3&&!fromCatalog)||(project&&!fromCatalog);
+  request.disabled=(!drawing||useDrawingModel)&&!valid;
+  if(project){
+    $('add-position').disabled=!valid;
+    $('add-position').textContent=editing===null?'Добавить в ведомость':'Сохранить изменения';
+  }
   $('next').disabled=!valid;
+  if(drawing)paintDrawingStatus();
 }
 function scheduleMesh() {
   cancelAnimationFrame(renderFrame);
@@ -296,17 +297,21 @@ function scheduleMesh() {
 }
 function setStep(value) {
   step=value;
+  furthestStep=Math.max(furthestStep,step);
   $('workbench').dataset.step=step;
+  $('studio-progress').textContent='Шаг '+(step+1)+' из '+stepNames.length+' · '+stepNames[step];
   $('selection').hidden=step!==0;
   $('dimension-block').hidden=step!==1;
   $('finish-block').hidden=step!==2;
   $('review-block').hidden=step!==3;
   $('back').disabled=step===0;
   $('next').hidden=step===3;
+  $('next').textContent=['Указать размеры','Выбрать покрытие','Проверить комплектацию','Далее'][step];
   for(const [i,b] of [...$('steps').children].entries()){
     if(i===step)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current');
-    b.disabled=i>step+1;
+    b.disabled=i>furthestStep;
   }
+  if(state)paintRecap();
 }
 function paintProject() {
   if(!project)return;
@@ -314,17 +319,48 @@ function paintProject() {
   const total=current.reduce((sum,s)=>sum+amount(s),0);
   const quotes=current.filter(s=>!amount(s)).length;
   $('export-project').disabled=!rows.length;
-  $('project-summary').textContent=rows.length?rows.length+' поз. · по каталогу '+money.format(total)+(quotes?' · на расчёт '+quotes+' поз.':''):'Выберите модель и добавьте первую позицию.';
+  $('project-summary').textContent=rows.length?rows.length+' поз. · по каталогу '+money.format(total)+(quotes?' · на расчёт '+quotes+' поз.':''):'0 позиций';
+  $('ledger-empty').hidden=rows.length!==0;
   $('project-rows').replaceChildren(...current.map((s,i)=>{
-    const row=element('div','','line');row.dataset.current=String(i===editing);
-    row.append(element('strong',s.p.name),element('span',line(s)),element('span',s.qty+' шт.'),element('span',amount(s)?money.format(amount(s)):'По запросу'),
-      button('Изменить',()=>select(s.p,i)),button('Удалить',()=>{
-        rows.splice(i,1);storage(projectKey,rows);
-        if(editing===i)editing=null; else if(editing!==null&&editing>i)editing--;
-        paintProject();paintRecap();
-      }));
+    const row=element('tr','','line');
+    const actions=element('td','','ledger-row-actions');
+    actions.append(button('Изменить',()=>openProject(s.p,i)),button('Удалить',()=>{
+      rows.splice(i,1);storage(projectKey,rows);paintProject();
+    }));
+    row.append(element('td',s.p.name),element('td',line(s)),element('td',String(s.qty)),
+      element('td',amount(s)?money.format(amount(s)):'По запросу'),actions);
     return row;
   }));
+}
+function openProject(product,index=null){
+  const modal=$('project-editor');
+  $('editor-title').textContent=index===null?'Новая позиция':'Редактирование позиции '+(index+1);
+  if(!modal.open)modal.showModal();
+  select(product,index);
+  modal.scrollTop=0;
+}
+function paintDrawingStatus(){
+  const hasBrief=Boolean(attachment||$('task-note').value.trim());
+  const status=$('drawing-ready');
+  status.textContent=hasBrief?(attachment?'Приложен файл «'+attachment.name+'»':'Текст задания добавлен.'):
+    useDrawingModel?'В черновик войдёт выбранная 3D-форма.':'Приложите файл или добавьте описание.';
+  if(!useDrawingModel)$('request').disabled=!hasBrief;
+}
+function toggleDrawingModel(value){
+  useDrawingModel=value;
+  $('workbench').dataset.useModel=String(value);
+  $('drawing-model').hidden=!value;
+  const control=$('drawing-use-model');
+  control.setAttribute('aria-expanded',String(value));
+  control.textContent=value?'Убрать форму':'Выбрать форму';
+  if(value){
+    scheduleMesh();
+  }else{
+    const url=new URL(location.href);
+    for(const key of ['product','model','id'])url.searchParams.delete(key);
+    history.replaceState(null,'',url);
+  }
+  paintRecap();
 }
 function addToCart(p,count) {
   if(!priceOf(p))return;
@@ -367,6 +403,7 @@ function selectFile(file) {
   else $('attachment-preview').removeAttribute('src');
   $('remove-file').hidden=!file;
   $('file-info').textContent=file?file.name+' · файл выбран на этом устройстве':'JPG, PNG, WEBP, PDF, DXF, DWG или SVG · до 25 МБ';
+  paintDrawingStatus();
 }
 async function init() {
   [inventory, structure, edition, photos]=await Promise.all(['inventory','sections','edition','photo-manifest'].map(async key=>{
@@ -384,8 +421,7 @@ async function init() {
   $('category').value=Object.hasOwn(structure.categories,query.get('section'))?query.get('section'):'';
   $('search').value=(query.get('q')??'').slice(0,150);
   configureGroups();
-  $('attachments').hidden=!drawing;$('project').hidden=!project;$('add-position').hidden=!project;
-  if(drawing)$('selection-title').textContent='Базовая форма';
+  if(drawing)useDrawingModel=fromCatalog||query.has('product')||query.has('model')||query.has('id');
   if(fromCatalog){
     document.querySelector('h1').textContent='Каталог изделий';
     $('intro-copy').textContent='Найдите готовую позицию или выберите форму и задайте размер.';
@@ -393,7 +429,11 @@ async function init() {
   $('workbench').hidden=false;
   $('app-status').hidden=true;
   viewer=createViewer($('stage'),previewButtons,$('stage-note'),$('renderer-label'));
-  select(readInitial());
+  const initialProduct=readInitial();
+  select(initialProduct);
+  paintProject();
+  if(drawing)toggleDrawingModel(useDrawingModel);
+  if(project&&(fromCatalog||query.has('product')||query.has('model')||query.has('id')))openProject(initialProduct);
   paintCart();
 
   $('all-models').addEventListener('click',()=>{showAll=!showAll;limit=24;paintTiles();if(showAll)$('search').focus();});
@@ -410,9 +450,11 @@ async function init() {
     state.qty=n;refresh();
   });
   $('cart-open').addEventListener('click',()=>$('cart').showModal());
+  $('editor-cart')?.addEventListener('click',()=>$('cart').showModal());
   $('request').addEventListener('click',()=>{
-    if(amount(state)){addToCart(state.p,state.qty);$('cart').showModal();return;}
-    draft=['Дом жестянщика · Черновик запроса расчёта','',...breakdown(state)];
+    if((!drawing||fromCatalog&&useDrawingModel)&&amount(state)){addToCart(state.p,state.qty);$('cart').showModal();return;}
+    draft=['Дом жестянщика · Черновик запроса расчёта',''];
+    if(!drawing||useDrawingModel)draft.push(...breakdown(state));
     if(drawing){
       if($('task-note').value.trim())draft.push('Описание — '+$('task-note').value.trim());
       if(attachment)draft.push('Вложение — '+attachment.name+' (файл сохраняется отдельно)');
@@ -428,11 +470,15 @@ async function init() {
     const text=[...basket].map(([url,qty])=>breakdown({...newState(inventory.find(p=>p.url===url)),qty}).join('\n')).join('\n\n');
     download('Дом жестянщика · Черновик корзины\n\n'+text+'\n\n'+$('cart-total').textContent,'Корзина.txt');
   });
-  $('add-position').addEventListener('click',()=>{
-    if(editing!==null){editing=null;paintProject();paintRecap();return;}
-    rows.push(record(state));storage(projectKey,rows);paintProject();
+  $('project-new')?.addEventListener('click',()=>openProject(initialProduct));
+  $('project-editor')?.addEventListener('close',()=>{editing=null;});
+  $('add-position')?.addEventListener('click',()=>{
+    if(!validForAction())return;
+    if(editing===null)rows.push(record(state));else rows[editing]=record(state);
+    storage(projectKey,rows);paintProject();
+    $('project-editor').close();
   });
-  $('export-project').addEventListener('click',()=>{
+  $('export-project')?.addEventListener('click',()=>{
     const q=value=>'"'+String(value).replace(/"/g,'""')+'"';
     const matrix=[['Ключ','Изделие','Параметры','Покрытие','Толщина листа, мм','Количество, шт.','Стоимость по каталогу']];
     for(const row of rows){
@@ -441,8 +487,20 @@ async function init() {
     }
     download('\uFEFF'+matrix.map(row=>row.map(q).join(';')).join('\r\n'),'Ведомость.csv','text/csv;charset=utf-8');
   });
-  $('upload').addEventListener('change',()=>selectFile($('upload').files[0]));
-  $('remove-file').addEventListener('click',()=>{$('upload').value='';selectFile(null);});
+  if(drawing){
+    const upload=$('upload'),drop=$('drop-area');
+    upload.addEventListener('change',()=>selectFile(upload.files[0]));
+    $('remove-file').addEventListener('click',()=>{upload.value='';selectFile(null);});
+    $('drawing-use-model').addEventListener('click',()=>toggleDrawingModel(!useDrawingModel));
+    $('task-note').addEventListener('input',paintDrawingStatus);
+    drop.addEventListener('dragover',event=>{event.preventDefault();drop.dataset.drag='true';});
+    drop.addEventListener('dragleave',()=>{delete drop.dataset.drag;});
+    drop.addEventListener('drop',event=>{
+      event.preventDefault();delete drop.dataset.drag;
+      const file=event.dataTransfer.files[0];
+      if(file){upload.value='';selectFile(file);}
+    });
+  }
   if(studio){
     $('steps').hidden=false;$('step-actions').hidden=false;
     $('steps').append(...stepNames.map((name,i)=>button((i+1)+'. '+name,()=>{if(i<step||validForAction())setStep(i);})));
