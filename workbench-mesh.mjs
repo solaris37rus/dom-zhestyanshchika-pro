@@ -1,7 +1,7 @@
-import {chimney} from './geometry/chimney.js?v=workbench-20261208-8';
-import {gutter} from './geometry/gutter.js?v=workbench-20261208-8';
-import {profiles} from './geometry/profiles.js?v=workbench-20261208-8';
-import {hardware} from './geometry/hardware.js?v=workbench-20261208-8';
+import {chimney} from './geometry/chimney.js?v=project-20261208-9';
+import {gutter} from './geometry/gutter.js?v=project-20261208-9';
+import {profiles} from './geometry/profiles.js?v=project-20261208-9';
+import {hardware} from './geometry/hardware.js?v=project-20261208-9';
 
 export const paints = {
   zinc: ['Оцинковка', '#acb5b9'], '7024': ['RAL 7024', '#484c53'],

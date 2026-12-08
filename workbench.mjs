@@ -1,5 +1,5 @@
-import {paints, meshFor, defaultValues} from './workbench-mesh.mjs?v=workbench-20261208-8';
-import {createViewer} from './viewer.mjs?v=workbench-20261208-8';
+import {paints, meshFor, defaultValues} from './workbench-mesh.mjs?v=project-20261208-9';
+import {createViewer} from './viewer.mjs?v=project-20261208-9';
 
 const $ = id => document.getElementById(id);
 const $$ = query => [...document.querySelectorAll(query)];
@@ -18,7 +18,7 @@ const reviewStep=['Сводка',['review-block']];
 const flows={
   fast:[['Модель',['selection'],'К параметрам'],['Размеры и покрытие',['dimension-block','finish-block'],'Проверить заказ'],['Заказ',['review-block']]],
   wizard:[modelStep,sizeStep,finishStep,reviewStep],
-  batch:[modelStep,sizeStep,['Покрытие',['finish-block'],'Проверить позицию'],['В ведомость',['review-block']]],
+  batch:[['Модель',['selection'],'Подтвердить'],['Размеры и покрытие',['dimension-block','finish-block'],'Подтвердить покрытие']],
   drawing:[modelStep,sizeStep,['Покрытие',['finish-block'],'К эскизу'],['Эскиз',['attachments'],'К черновику'],['Черновик',['review-block']]],
 };
 const flow=flows[mode], lastStep=flow.length-1;
@@ -26,7 +26,7 @@ const stepPanels=[...new Set(flow.flatMap(([,panels])=>panels))];
 const previewButtons=$$('[data-view]');
 let inventory, structure, edition, photos, viewer, products, state, attachment, attachmentURL, renderFrame;
 let step=0, furthestStep=0, compareZinc=false, showAll=fromCatalog||query.has('q')||query.has('section'), limit=24, editing=null;
-let rows=[], basket=new Map(), draft='', lastMeshKey='';
+let rows=[], basket=new Map(), draft='', lastMeshKey='', confirmedSize='';
 const priceOf=p=>{
   const raw=String(p?.price??'');
   return p?.kind==='sku'&&/^\d[\d\s]*(?:[.,]\d{1,2})?\s*₽$/.test(raw)?Number(raw.replace(/[\s₽]/g,'').replace(',','.')):0;
@@ -151,6 +151,7 @@ function refresh() {
 function select(p,next=null) {
   if(!p)return;
   editing=next;
+  confirmedSize='';
   compareZinc=false;
   state=next!==null&&rows[next]?.productKey===p.productKey?cleanState(rows[next]):newState(p);
   if(!state)return;
@@ -196,7 +197,7 @@ function makeTile(p) {
   if(p.detail)b.append(element('small',p.detail,'tile-detail'));
   if(showAll)b.append(element('small',priceOf(p)?money.format(priceOf(p)):p.kind==='sku'?'Цена по запросу':'Изготовление'));
   card.append(b);
-  if(priceOf(p)){
+  if(!project&&priceOf(p)){
     const n=basket.get(p.url)||0;
     const add=button(n?'В корзине · '+n:'В корзину',()=>addToCart(p,1),'quick-add');
     add.dataset.cartKey=p.productKey;
@@ -356,17 +357,20 @@ function paintRecap() {
   const valid=validForAction();
   const total=valid?amount(s):0;
   $('price-info').textContent=!valid?'Проверьте введённые значения':total?'По каталогу · '+money.format(total):'Стоимость по запросу';
-  const request=$('request');
-  request.textContent=drawing?'Собрать черновик':total?'В корзину':'Запросить расчёт';
-  request.hidden=step!==lastStep||project;
-  request.disabled=!valid;
   if(project){
-    $('add-position').hidden=step!==lastStep;
-    $('add-position').disabled=!valid;
-    $('add-position').textContent=editing===null?'Добавить в ведомость':'Сохранить изменения';
-    $('editor-cancel').hidden=editing===null;
+    const sizeValid=validProjectSize();
+    const sizeAccepted=sizeValid&&confirmedSize===JSON.stringify(s.values);
+    $('confirm-dimensions').disabled=!sizeValid;
+    $('confirm-dimensions').setAttribute('aria-pressed',String(sizeAccepted));
+    $('size-status').textContent=sizeAccepted?'Размер подтверждён':'';
+    $('next').disabled=step===lastStep&&(!valid||!sizeAccepted);
+  }else{
+    const request=$('request');
+    request.textContent=drawing?'Собрать черновик':total?'В корзину':'Запросить расчёт';
+    request.hidden=step!==lastStep;
+    request.disabled=!valid;
+    $('next').disabled=!valid;
   }
-  $('next').disabled=!valid;
   if(drawing)paintDrawingStatus();
 }
 function scheduleMesh() {
@@ -390,7 +394,7 @@ function setStep(value,focus=false) {
   $('flow-progress').textContent='Шаг '+(step+1)+' из '+flow.length+' · '+label;
   for(const id of stepPanels)$(id).hidden=!panels.includes(id);
   $('back').hidden=step===0;
-  $('next').hidden=step===lastStep;
+  $('next').hidden=!project&&step===lastStep;
   $('next').textContent=next??'';
   for(const [i,b] of [...$('steps').children].entries()){
     if(i===step)b.setAttribute('aria-current','step');else b.removeAttribute('aria-current');
@@ -402,34 +406,118 @@ function setStep(value,focus=false) {
   if(state)paintRecap();
   if(focus)$('flow-progress').focus();
 }
+function validProjectSize(){
+  return balance(state.p.fields)&&$('dimension-block').querySelector('[aria-invalid="true"]')===null;
+}
 function paintProject() {
   if(!project)return;
   const current=rows.map(cleanState);
   const total=current.reduce((sum,s)=>sum+amount(s),0);
-  const quotes=current.filter(s=>!amount(s)).length;
-  $('export-project').disabled=!rows.length;
-  $('project-summary').textContent=rows.length?rows.length+' поз. · по каталогу '+money.format(total)+(quotes?' · на расчёт '+quotes+' поз.':''):'0 позиций';
-  $('ledger-empty').hidden=rows.length!==0;
+  $('project-send').disabled=!current.length;
+  $('project-summary').textContent=current.length+' поз.'+(total?' · по каталогу '+money.format(total):'');
+  $('ledger-empty').hidden=current.length!==0;
   $('project-rows').replaceChildren(...current.map((s,i)=>{
-    const row=element('tr','','line');
-    const actions=element('td','','ledger-row-actions');
-    actions.append(button('Изменить',()=>openProject(s.p,i)),button('Удалить',()=>{
+    const row=element('li','','line');
+    const info=element('div','','ledger-item');
+    const name=element('strong',s.p.name);
+    const attributes=[line(s),paints[s.finish]?.[0],s.qty+' шт.'].filter(Boolean).join(' · ');
+    const details=element('small',attributes);
+    name.title=s.p.name;
+    details.title=attributes;
+    info.append(name,details);
+    const actions=element('div','','ledger-row-actions');
+    const edit=button('Изменить',()=>openProject(s.p,i));
+    edit.setAttribute('aria-label','Изменить позицию '+(i+1)+': '+s.p.name);
+    const remove=button('Удалить',()=>{
       rows.splice(i,1);storage(projectKey,rows);paintProject();
       if(editing===i)openProject(state.p);else if(editing!==null&&editing>i){
-        editing--;
-        $('editor-title').textContent='Редактирование позиции '+(editing+1);
+        editing--;paintEditorStatus();
       }
-    }));
-    row.append(element('td',s.p.name),element('td',line(s)),element('td',String(s.qty)),
-      element('td',amount(s)?money.format(amount(s)):'По запросу'),actions);
+      $('project-new').focus({preventScroll:true});
+    });
+    remove.setAttribute('aria-label','Удалить позицию '+(i+1)+': '+s.p.name);
+    actions.append(edit,remove);
+    row.append(info,actions);
     return row;
   }));
 }
+function paintEditorStatus(){
+  $('edit-status').hidden=editing===null;
+  $('editor-title').textContent=editing===null?'':'Редактирование позиции '+(editing+1);
+}
 function openProject(product,index=null,focus=true){
-  $('editor-title').textContent=index===null?'Новая позиция':'Редактирование позиции '+(index+1);
   furthestStep=0;
   select(product,index);
-  setStep(0,focus);
+  paintEditorStatus();
+  setStep(index===null?0:1,focus);
+}
+function saveProject(){
+  if(!validForAction()||!validProjectSize()||confirmedSize!==JSON.stringify(state.values))return;
+  const isNew=editing===null;
+  if(isNew)rows.push(record(state));else rows[editing]=record(state);
+  storage(projectKey,rows);paintProject();
+  if(isNew)$('project-list').scrollTop=$('project-list').scrollHeight;
+  confirmedSize='';editing=null;furthestStep=0;
+  paintEditorStatus();
+  setStep(0);
+  $('project-new').focus({preventScroll:true});
+}
+function initProjectRequest(){
+  const dialog=$('project-request'),form=$('project-request-form'),submit=$('request-submit');
+  const status=$('request-status'),mailHelp=$('request-mail-help'),text=$('request-text');
+  const contact=form.elements.contact;
+  const endpoint=form.dataset.endpoint;
+  const setStatus=message=>{status.textContent=message;status.hidden=!message;};
+  if(endpoint){submit.textContent='Отправить запрос';mailHelp.hidden=true;}
+  $('project-send').addEventListener('click',()=>{
+    if(!rows.length)return;
+    $('request-positions').textContent='Позиций в запросе: '+rows.length;
+    $('request-email-copy').hidden=true;setStatus('');
+    if(!dialog.open)dialog.showModal();
+  });
+  contact.addEventListener('input',()=>contact.setCustomValidity(''));
+  $('request-copy').addEventListener('click',async()=>{
+    try{await navigator.clipboard.writeText(text.value);setStatus('Текст скопирован.');}
+    catch{text.focus();text.select();setStatus('Текст выделен. Его можно скопировать вручную.');}
+  });
+  form.addEventListener('submit',async event=>{
+    event.preventDefault();
+    if(!rows.length||submit.disabled)return;
+    const fields=Object.fromEntries([...new FormData(form)].map(([key,value])=>[key,value.trim()]));
+    if(!fields.contact){contact.setCustomValidity('Укажите телефон или почту.');contact.reportValidity();return;}
+    const selections=rows.map(cleanState);
+    const header=[fields.name&&'Имя: '+fields.name,'Контакт: '+fields.contact,fields.note&&'Комментарий: '+fields.note].filter(Boolean);
+    const positions=selections.map((s,i)=>[(i+1)+'. '+s.p.name,...breakdown(s).slice(1)].join('\r\n'));
+    const message=[header.join('\r\n'),...positions].join('\r\n\r\n');
+    if(endpoint){
+      submit.disabled=true;setStatus('Отправляем запрос…');
+      try{
+        const url=new URL(endpoint,location.href);
+        if(url.origin!==location.origin)throw Error('Endpoint must be hosted with the configurator');
+        const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({...fields,positions:selections.map(s=>({...record(s),name:s.p.name})),message})});
+        if(!response.ok)throw Error('Request failed');
+        setStatus('Запрос отправлен.');form.reset();
+      }catch{setStatus('Запрос не отправился. Проверьте соединение и попробуйте ещё раз.');}
+      finally{submit.disabled=false;}
+      return;
+    }
+    const email=body=>'mailto:'+form.dataset.email+'?subject='+encodeURIComponent('Запрос на расчёт · Дом жестянщика')+'&body='+encodeURIComponent(body);
+    const compact=selections.map((s,i)=>{
+      const sizes=s.p.fields.map(f=>f.key+' '+notation(s.values[f.key],f.unit));
+      const metal=s.thickness??s.p.sheet;
+      return [(i+1)+'. '+s.p.name+' ['+s.p.productKey+']',
+        [...sizes,paints[s.finish]?.[0],metal&&'лист '+notation(metal,'мм'),s.qty+' шт.'].filter(Boolean).join(' · ')].join('\r\n');
+    });
+    const detailed=email(message);
+    const fullEmail=detailed.length<=1900?detailed:email([header.join('\r\n'),...compact].join('\r\n\r\n'));
+    const fitsMail=fullEmail.length<=1900;
+    text.value=message;$('request-email-copy').hidden=false;
+    setStatus(fitsMail?'Письмо подготовлено. Отправьте его в своём почтовом приложении.':
+      'Письмо открывается с коротким текстом. Скопируйте полный запрос ниже и вставьте в письмо.');
+    const mailLink=link('',fitsMail?fullEmail:email('Здравствуйте! Прошу рассчитать позиции из конструктора. Полная ведомость ниже.'));
+    mailLink.hidden=true;form.append(mailLink);mailLink.click();mailLink.remove();
+  });
 }
 function paintDrawingStatus(){
   const note=$('task-note').value.trim();
@@ -498,8 +586,10 @@ async function init() {
   configureGroups();
   if(fromCatalog){
     document.body.dataset.catalog='true';
-    document.querySelector('h1').textContent='Каталог изделий';
-    $('intro-copy').textContent='Найдите готовую позицию или выберите форму и задайте размер.';
+    if(!project){
+      document.querySelector('h1').textContent='Каталог изделий';
+      $('intro-copy').textContent='Найдите готовую позицию или выберите форму и задайте размер.';
+    }
   }
   $('workbench').hidden=false;
   $('app-status').hidden=true;
@@ -508,7 +598,7 @@ async function init() {
   const initialProduct=readInitial();
   if(project)openProject(initialProduct,null,false);else select(initialProduct);
   paintProject();
-  paintCart();
+  if(!project)paintCart();
 
   $('all-models').addEventListener('click',()=>{showAll=!showAll;limit=24;paintTiles();if(showAll)$('search').focus();});
   $('search').addEventListener('input',()=>{limit=24;paintTiles();});
@@ -523,8 +613,8 @@ async function init() {
     if(!$('settings').querySelector('[aria-invalid="true"]'))$('validation').hidden=true;
     state.qty=n;refresh();
   });
-  $('cart-open').addEventListener('click',()=>$('cart').showModal());
-  $('request').addEventListener('click',()=>{
+  $('cart-open')?.addEventListener('click',()=>$('cart').showModal());
+  $('request')?.addEventListener('click',()=>{
     if(!validForAction()||step!==lastStep)return;
     if(!drawing&&amount(state)){addToCart(state.p,state.qty);$('cart').showModal();return;}
     draft=['Дом жестянщика · Черновик запроса расчёта',''];
@@ -539,28 +629,24 @@ async function init() {
     if(attachment){$('download-attachment').href=attachmentURL;$('download-attachment').download=attachment.name;}
     $('draft').showModal();
   });
-  $('download-draft').addEventListener('click',()=>download(draft,'Запрос расчёта.txt'));
-  $('export-cart').addEventListener('click',()=>{
+  $('download-draft')?.addEventListener('click',()=>download(draft,'Запрос расчёта.txt'));
+  $('export-cart')?.addEventListener('click',()=>{
     const text=[...basket].map(([url,qty])=>breakdown({...newState(inventory.find(p=>p.url===url)),qty}).join('\n')).join('\n\n');
     download('Дом жестянщика · Черновик корзины\n\n'+text+'\n\n'+$('cart-total').textContent,'Корзина.txt');
   });
-  $('project-new')?.addEventListener('click',()=>openProject(initialProduct));
-  $('editor-cancel')?.addEventListener('click',()=>openProject(initialProduct));
-  $('add-position')?.addEventListener('click',()=>{
-    if(!validForAction()||step!==lastStep)return;
-    if(editing===null)rows.push(record(state));else rows[editing]=record(state);
-    storage(projectKey,rows);paintProject();
-    openProject(initialProduct);
-  });
-  $('export-project')?.addEventListener('click',()=>{
-    const q=value=>'"'+String(value).replace(/"/g,'""')+'"';
-    const matrix=[['Ключ','Изделие','Параметры','Покрытие','Толщина листа, мм','Количество, шт.','Стоимость по каталогу']];
-    for(const row of rows){
-      const s=cleanState(row);
-      matrix.push([s.p.productKey,s.p.name,s.p.fields.map(f=>f.label+' '+notation(s.values[f.key],f.unit)).join(' / '),paints[s.finish]?.[0]??s.finish,s.thickness??'',s.qty,amount(s)||'По запросу']);
+  if(project){
+    $('project-new').addEventListener('click',()=>openProject(initialProduct));
+    $('editor-cancel').addEventListener('click',()=>openProject(initialProduct));
+    $('confirm-dimensions').addEventListener('click',()=>{
+      if(!validProjectSize())return;
+      confirmedSize=JSON.stringify(state.values);paintRecap();
+    });
+    initProjectRequest();
+    if(window.parent!==window){
+      const page=$('workbench').parentElement;
+      new ResizeObserver(()=>window.parent.postMessage({type:'dom-pro:resize',height:Math.ceil(page.getBoundingClientRect().bottom+scrollY)},'*')).observe(page);
     }
-    download('\uFEFF'+matrix.map(row=>row.map(q).join(';')).join('\r\n'),'Ведомость.csv','text/csv;charset=utf-8');
-  });
+  }
   if(drawing){
     const upload=$('upload'),drop=$('drop-area');
     upload.addEventListener('change',()=>selectFile(upload.files[0]));
@@ -583,7 +669,10 @@ async function init() {
     if(i<step||validForAction())setStep(i,true);
   })));
   $('back').addEventListener('click',()=>setStep(step-1,true));
-  $('next').addEventListener('click',()=>{if(step<lastStep&&validForAction())setStep(step+1,true);});
+  $('next').addEventListener('click',()=>{
+    if(project&&step===lastStep){saveProject();return;}
+    if(step<lastStep&&(project||validForAction()))setStep(step+1,true);
+  });
   setStep(0);
 }
 init().catch(error=>{

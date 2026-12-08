@@ -5,35 +5,25 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
   <meta name="description" content="Дом жестянщика. Каталог изделий со сменой размеров и интерактивным 3D-превью.">
-  <meta name="build" content="workbench-20261208-8">
-  <title>Проект · Дом жестянщика</title>
+  <meta name="build" content="project-20261208-9">
+  <title>Конструктор · Дом жестянщика</title>
   <link rel="icon" href="logo.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="workbench.css?v=workbench-20261208-8">
-  <link rel="stylesheet" href="editions.css?v=workbench-20261208-8">
+  <link rel="stylesheet" href="workbench.css?v=project-20261208-9">
+  <link rel="stylesheet" href="editions.css?v=project-20261208-9">
   <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
-  <script type="module" src="workbench.mjs?v=workbench-20261208-8"></script>
+  <script type="module" src="workbench.mjs?v=project-20261208-9"></script>
 </head>
 <body data-edition="batch">
   <svg width="0" height="0" aria-hidden="true" class="photo-filters" xmlns="http://www.w3.org/2000/svg"><defs id="photo-filters"></defs></svg>
-  <header class="site-head">
-    <div class="page head-inner">
-      <a href="./" class="brand"><img src="logo.svg" alt=""><span>Дом<br>жестянщика</span></a>
-      <span class="edition-name">Проект</span>
-      <nav aria-label="Меню"><a href="./">Конструктор</a><a href="catalog.html">Каталог</a><a href="#services">Услуги и контакты</a></nav>
-      <button type="button" id="cart-open" aria-haspopup="dialog">Корзина <b id="cart-count">0</b></button>
-    </div>
-  </header>
-  <main class="page">
-    <header class="intro">
-      <div><p class="intro-type">Проект</p><h1>Пошаговая ведомость</h1></div>
-      <p id="intro-copy">Настройте каждое изделие по шагам, соберите комплект и скачайте ведомость.</p>
-    </header>
-    <p id="app-status" role="status">Загружаем каталог…</p>
+  <main class="page project-page">
+    <h1>Конструктор</h1>
+    <p id="app-status" role="status">Загружаем модели…</p>
     <div id="workbench" class="workbench project-flow" hidden>
-<section id="project-editor" aria-labelledby="editor-title">
-  <header class="editor-head"><h2 id="editor-title">Новая позиция</h2><button type="button" id="editor-cancel" hidden>Отмена</button></header>
-  <div class="editor-grid"><div class="editor-form"><header class="flow-head"><p id="flow-progress" tabindex="-1"></p><nav class="wizard-steps" aria-label="Шаги подбора" id="steps" hidden></nav></header><section id="selection" class="panel selection" aria-labelledby="selection-title">
-        <div class="panel-head"><h2 id="selection-title">Модель</h2><button id="all-models" type="button">Все изделия</button></div>
+<section id="project-editor" aria-label="Подбор изделия">
+  <div class="editor-head" id="edit-status" hidden><p id="editor-title"></p><button type="button" id="editor-cancel">Отмена</button></div>
+<header class="flow-head"><p id="flow-progress" tabindex="-1"></p><nav class="wizard-steps" aria-label="Шаги подбора" id="steps" hidden></nav></header>
+<section id="selection" class="panel selection" aria-labelledby="selection-title">
+        <div class="panel-head"><h2 id="selection-title">Выберите изделие</h2><button id="all-models" type="button">Все изделия</button></div>
         <div class="filter-tools" id="filters" hidden>
           <label><span>Поиск</span><input type="search" id="search" placeholder="Название, размер, RAL или SKU"></label>
           <label><span>Раздел</span><select id="category"><option value="">Все разделы</option></select></label>
@@ -42,18 +32,19 @@
         <p id="result-count" class="muted" hidden></p>
         <div id="models" class="products"></div>
         <button type="button" id="more" hidden>Показать ещё</button>
-      </section><section id="settings" class="panel settings" aria-label="Параметры изделия">
+      </section>
+<section id="settings" class="panel settings" aria-label="Параметры изделия">
         <section id="dimension-block"><h2>Размер</h2><p class="muted" id="dimension-tip">Допустимый диапазон указан под каждым полем.</p>
-          <div class="presets" id="presets"></div><div id="dimensions" class="fields"></div></section>
+          <div class="presets" id="presets"></div><div id="dimensions" class="fields"></div><div class="dimension-confirm"><button id="confirm-dimensions" type="button" aria-pressed="false">Подтвердить размер</button><span id="size-status" role="status"></span></div></section>
         <section id="finish-block"><h2>Покрытие и количество</h2><div id="finishes" class="swatches" role="group" aria-label="Цвет покрытия"></div><p id="finish-name" class="muted"></p>
           <div class="fields close-fields"><label id="thickness-field">Толщина листа<select id="thickness"><option value="">По спецификации</option><option value="0.45">0,45 мм</option><option value="0.5">0,50 мм</option><option value="0.7">0,70 мм</option><option value="1">1,00 мм</option></select></label>
           <label>Количество, шт.<input id="qty" type="number" min="1" max="99" step="1" value="1" inputmode="numeric"></label></div>
         </section>
-        <section id="review-block" hidden><h2>Проверьте комплектацию</h2><p>Проверьте размеры и покрытие. Добавьте позицию и продолжите подбор следующего изделия.</p></section>
         <div class="step-actions" id="step-actions" hidden><button id="back" type="button">Назад</button><button class="primary" id="next" type="button">Далее</button></div>
         <p id="validation" class="validation" role="status" hidden></p>
-      </section></div>
-  <aside id="preview" class="preview panel" aria-labelledby="preview-title">
+      </section>
+</section>
+<aside id="preview" class="preview panel" aria-labelledby="preview-title">
         <div class="viewer-wrap"><div class="stage-head"><h2 id="preview-title">3D-превью</h2><span id="renderer-label">Ориентировочная форма</span></div>
         <div id="stage"><p id="stage-note" role="status">Готовим модель…</p></div>
         <div class="view-tools" aria-label="Управление видом">
@@ -63,30 +54,32 @@
         </div><div class="recap">
           <div class="product-meta" id="product-meta"></div><h2 id="product-name"></h2>
           <p class="muted" id="product-detail" hidden></p>
-          <dl id="summary"></dl>
+          <dl id="summary"></dl><details class="product-references"><summary>Фото и карточка</summary>
           <div id="photos" hidden></div>
           <div id="source-links" class="source-links"></div>
-          <p id="price-info" class="price-info"></p>
-          <div class="recap-actions"><button class="primary" id="add-position" type="button" hidden>Добавить в ведомость</button><button class="primary" id="request" type="button" hidden></button></div>
-          <p class="muted" id="recap-help">Демо. Черновики сохраняются локально.</p>
+          </details><p id="price-info" class="price-info"></p>
         </div>
-      </aside></div>
-</section>
+      </aside>
 <section id="project" class="ledger" aria-labelledby="project-title">
-  <header class="ledger-header"><div><h2 id="project-title">Спецификация</h2><p id="project-summary" role="status"></p></div>
-  <div class="ledger-actions"><button type="button" id="export-project">Скачать CSV</button><button type="button" id="project-new">Новая позиция</button></div></header>
-  <div class="ledger-scroll" aria-label="Таблица позиций"><table><thead><tr><th scope="col">Изделие</th><th scope="col">Параметры</th><th scope="col">Шт.</th><th scope="col">Стоимость</th><th scope="col">Действия</th></tr></thead><tbody id="project-rows"></tbody></table></div>
-  <p id="ledger-empty" class="ledger-empty">Добавьте первое изделие после проверки параметров.</p>
+  <header class="ledger-header"><h2 id="project-title">Список заявки</h2><p id="project-summary" role="status"></p></header>
+  <div id="project-list" class="ledger-scroll" role="region" tabindex="0" aria-label="Позиции заявки"><ol id="project-rows" class="ledger-list"></ol><p id="ledger-empty" class="ledger-empty">Подтвердите изделие, размеры и покрытие, чтобы добавить первую позицию.</p></div>
+  <div class="ledger-actions"><button type="button" id="project-new"><span aria-hidden="true">＋ </span>Новая позиция</button><button type="button" class="primary" id="project-send">Отправить запрос</button></div>
 </section>
     </div>
-    <section id="services" class="services">
-      <div><h2>Изготовление и монтаж</h2><p>Дымники, отливы, водостоки и доборные элементы.</p><a href="https://xn----8sbkfenolmf1bm6gwd.xn--p1ai/uslugi/montazh-dyimnikov">Монтаж дымников</a><br><a href="https://xn----8sbkfenolmf1bm6gwd.xn--p1ai/uslugi/">Все услуги мастерской</a></div>
-      <div><h2>Контакты</h2><p>Кохма, ул. Кузнечная, 10</p><p><a href="tel:+74932546646">+7 (4932) 54-66-46</a><br><a href="tel:+79051080150">+7 (905) 108-01-50</a><br><a href="mailto:dom-zhestyanshchika@mail.ru">dom-zhestyanshchika@mail.ru</a></p></div>
-    </section>
   </main>
-  <footer><div class="page">Дом жестянщика · Проект <span>Демонстрационная версия</span></div></footer>
-  <dialog id="cart" aria-labelledby="cart-title"><div class="panel-head"><h2 id="cart-title">Корзина</h2><form method="dialog"><button type="submit">Закрыть</button></form></div><div id="cart-rows"></div><p id="cart-total" aria-live="polite"></p><button type="button" id="export-cart">Скачать черновик корзины</button></dialog>
-  <dialog id="draft" aria-labelledby="draft-title"><div class="panel-head"><h2 id="draft-title">Черновик запроса расчёта</h2><form method="dialog"><button type="submit">Закрыть</button></form></div><pre id="draft-body"></pre><button class="primary" type="button" id="download-draft">Скачать черновик</button> <a id="download-attachment" hidden>Сохранить вложение отдельно</a></dialog>
+<dialog id="project-request" aria-labelledby="request-title">
+  <div class="panel-head"><h2 id="request-title">Запрос на расчёт</h2><form method="dialog"><button type="submit">Закрыть</button></form></div>
+  <p id="request-positions"></p>
+  <form id="project-request-form" data-email="dom-zhestyanshchika@mail.ru" data-endpoint="">
+    <label>Имя<input name="name" autocomplete="name" maxlength="100"></label>
+    <label>Телефон или email<input name="contact" placeholder="Как с вами связаться" required maxlength="120"></label>
+    <label>Комментарий<textarea name="note" rows="3" maxlength="600"></textarea></label>
+    <p id="request-mail-help">Конструктор подготовит письмо для отправки через вашу почту.</p>
+    <button type="submit" id="request-submit" class="primary">Открыть письмо</button>
+    <p id="request-status" role="status" hidden></p>
+    <div id="request-email-copy" hidden><label for="request-text">Текст запроса</label><textarea id="request-text" readonly rows="5"></textarea><button type="button" id="request-copy">Скопировать текст</button></div>
+  </form>
+</dialog>
   <noscript><p class="page">Для интерактивного каталога включите JavaScript.</p></noscript>
 </body>
 </html>
