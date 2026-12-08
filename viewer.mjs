@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {OrbitControls} from './vendor/OrbitControls.js';
-import {sectionBounds} from './workbench-mesh.mjs?v=project-20261208-10';
+import {sectionBounds} from './workbench-mesh.mjs?v=project-20261208-11';
 
 const views = {front:[1.55,1.13,1.87],elevation:[0,.04,1],top:[0,1,.00001],bottom:[.26,-1,.37],side:[1,0,.00001]};
 function reflections(renderer) {
@@ -166,5 +166,31 @@ export function createViewer(host, buttons, note, badge) {
     }
     render();
   }));
+  const expand=document.getElementById('fullscreen-toggle');
+  if(expand)enableFullscreen(host.parentElement,expand);
   return {show, camera:()=>camera?{position:camera.position.toArray(),zoom:camera.zoom}:null};
+}
+
+function enableFullscreen(panel,button){
+  const dialog=document.getElementById('preview-expanded');
+  const container=panel.parentElement;
+  const update=()=>{
+    const expanded=document.fullscreenElement===panel||dialog.open;
+    button.textContent=expanded?'Свернуть':'На весь экран';
+    button.setAttribute('aria-pressed',String(expanded));
+  };
+  document.addEventListener('fullscreenchange',update);
+  dialog.addEventListener('close',()=>{
+    container.prepend(panel);
+    update();button.focus({preventScroll:true});
+  });
+  button.addEventListener('click',async()=>{
+    if(dialog.open){dialog.close();return;}
+    if(document.fullscreenElement===panel){await document.exitFullscreen();return;}
+    if(document.fullscreenEnabled&&panel.requestFullscreen){
+      try{await panel.requestFullscreen();return;}catch{/* Use the dialog when the embed denies fullscreen. */}
+    }
+    dialog.append(panel);dialog.showModal();
+    update();button.focus({preventScroll:true});
+  });
 }

@@ -5,13 +5,13 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
   <meta name="description" content="Дом жестянщика. Каталог изделий со сменой размеров и интерактивным 3D-превью.">
-  <meta name="build" content="project-20261208-10">
+  <meta name="build" content="project-20261208-11">
   <title>Конструктор · Дом жестянщика</title>
   <link rel="icon" href="logo.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="workbench.css?v=project-20261208-10">
-  <link rel="stylesheet" href="editions.css?v=project-20261208-10">
+  <link rel="stylesheet" href="workbench.css?v=project-20261208-11">
+  <link rel="stylesheet" href="editions.css?v=project-20261208-11">
   <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
-  <script type="module" src="workbench.mjs?v=project-20261208-10"></script>
+  <script type="module" src="workbench.mjs?v=project-20261208-11"></script>
 </head>
 <body data-edition="batch">
   <svg width="0" height="0" aria-hidden="true" class="photo-filters" xmlns="http://www.w3.org/2000/svg"><defs id="photo-filters"></defs></svg>
@@ -52,7 +52,7 @@
       </section>
 </section>
 <aside id="preview" class="preview panel" aria-labelledby="preview-title">
-        <div class="viewer-wrap"><div class="stage-head"><h2 id="preview-title">3D-превью</h2><span id="renderer-label">Ориентировочная форма</span></div>
+        <div class="viewer-wrap"><div class="stage-head"><h2 id="preview-title">3D-превью</h2><div class="preview-tools"><span id="renderer-label">Ориентировочная форма</span><button type="button" id="fullscreen-toggle" aria-pressed="false">На весь экран</button></div></div>
         <div id="stage"><p id="stage-note" role="status">Готовим модель…</p></div>
         <div class="view-tools" aria-label="Управление видом">
           <button data-view="front" type="button">3/4</button><button data-view="elevation" type="button">Спереди</button><button data-view="top" type="button">Сверху</button>
@@ -61,19 +61,20 @@
         </div><div class="recap">
           <div class="product-meta" id="product-meta"></div><h2 id="product-name"></h2>
           <p class="muted" id="product-detail" hidden></p>
-          <dl id="summary"></dl><details class="product-references"><summary>Фото и карточка</summary>
+          <p id="preview-values" class="muted"></p><details class="project-model-details"><summary>Размеры и комплектация</summary><dl id="summary"></dl></details><details class="product-references"><summary>Фото и карточка</summary>
           <div id="photos" hidden></div>
           <div id="source-links" class="source-links"></div>
           </details><p id="price-info" class="price-info"></p>
         </div>
       </aside>
 <section id="project" class="ledger" aria-labelledby="project-title">
-  <header class="ledger-header"><h2 id="project-title">Список заявки</h2><p id="project-summary" role="status"></p></header>
-  <div id="project-list" class="ledger-scroll" role="region" tabindex="0" aria-label="Позиции заявки"><ol id="project-rows" class="ledger-list"></ol><p id="ledger-empty" class="ledger-empty">Подтвердите изделие, размеры и покрытие, чтобы добавить первую позицию.</p></div>
-  <div class="ledger-actions"><button type="button" id="project-new"><span aria-hidden="true">＋ </span>Новая позиция</button><button type="button" class="primary" id="project-send">Отправить запрос</button></div>
+  <header class="ledger-header"><div class="specification-heading"><h2 id="project-title">Спецификация</h2><p id="project-summary" role="status"></p></div><div class="specification-toolbar"><button type="button" id="export-project">Скачать CSV</button><button type="button" class="primary" id="project-send">Отправить запрос</button></div></header>
+  <div id="project-list" class="ledger-scroll" role="region" tabindex="0" aria-label="Позиции спецификации"><table class="specification-table" aria-label="Выбранные изделия"><colgroup><col><col><col><col><col><col></colgroup><thead><tr><th scope="col">Изделие</th><th scope="col">Размеры</th><th scope="col">Покрытие и допы</th><th scope="col">Шт.</th><th scope="col">Стоимость</th><th scope="col">Действия</th></tr></thead><tbody id="project-rows"></tbody></table><p id="ledger-empty" class="ledger-empty">Подтвердите изделие, размеры и покрытие, чтобы добавить первую позицию.</p></div>
+  <div class="ledger-actions"><button type="button" id="project-new"><span aria-hidden="true">＋ </span>Новая позиция</button></div>
 </section>
     </div>
   </main>
+<dialog id="preview-expanded" aria-label="Полноэкранное 3D-превью"></dialog>
 <dialog id="project-request" aria-labelledby="request-title">
   <div class="panel-head"><h2 id="request-title">Запрос на расчёт</h2><form method="dialog"><button type="submit">Закрыть</button></form></div>
   <p id="request-positions"></p>
