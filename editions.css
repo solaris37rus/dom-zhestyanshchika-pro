@@ -155,8 +155,8 @@ body[data-edition="batch"] .project-page{width:min(1440px,calc(100% - 36px));pad
 .project-page>h1{font-size:clamp(27px,4vw,39px);letter-spacing:-.048em;line-height:1.07;margin:0 0 10px}
 body[data-edition="batch"] .project-flow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
 #project-editor,.ledger{min-width:0;overflow:hidden;background:var(--panel);border:1px solid var(--line);border-radius:8px}
-#project-editor{display:flex;flex-direction:column;align-self:stretch}
-.project-flow[data-step="0"] #settings{margin-top:auto}
+.project-flow[data-step="0"] #settings{padding-top:0}
+.project-flow[data-step="0"] #step-actions{margin-top:0}
 #project-editor .flow-head{border-bottom:1px solid var(--line);background:#eef4f1}
 #project-editor .flow-head #flow-progress{padding:10px 12px 0}
 #project-editor .wizard-steps{grid-template-columns:repeat(var(--step-count,2),minmax(0,1fr));padding:6px 12px 9px}
@@ -191,7 +191,7 @@ body[data-edition="batch"] #project-editor [data-photo-style=studio] img{width:1
 .addon-scheme{margin-top:8px}
 #project-editor .step-actions{justify-content:flex-end;margin-top:8px}
 #project-editor #back{margin-right:auto}
-body[data-edition="batch"] .project-flow>.preview{grid-area:1/2;position:static;border-radius:8px;align-self:stretch}
+body[data-edition="batch"] .project-flow>.preview{grid-area:1/2;position:static;border-radius:8px}
 body[data-edition="batch"] .project-flow #stage{height:clamp(180px,calc(100svh - 553px),385px)}
 .project-flow .recap{display:block;padding:7px 12px 9px}
 .project-flow .recap h2{font-size:19px}
@@ -246,6 +246,12 @@ body[data-edition="batch"] .project-flow #stage{height:clamp(180px,calc(100svh -
 #project-request-form textarea{resize:vertical}
 #project-request-form p,#request-positions{font-size:13px}
 #request-status{background:#edf4ee;padding:7px 9px}
+@media(min-width:1080px){
+  .project-flow[data-filtered="false"] #project-editor .products{max-height:none;overflow:visible;scrollbar-gutter:auto}
+  .project-flow[data-filtered="false"] #project-editor .tile :is(.catalog-photo,img){height:33px}
+  .project-flow[data-filtered="false"] #project-editor .tile .catalog-photo img{height:100%}
+  .project-flow[data-filtered="false"] #project-editor [data-key^="type-"] .photo-caption{display:none}
+}
 @media(min-width:1210px){#project-editor #dimensions{grid-template-columns:repeat(5,minmax(0,1fr))}}
 @media(max-width:900px){
   .project-flow .recap dl{grid-template-columns:repeat(3,minmax(0,1fr))}

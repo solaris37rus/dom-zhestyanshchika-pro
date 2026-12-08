@@ -1,5 +1,5 @@
-import {paints, meshFor, defaultValues} from './workbench-mesh.mjs?v=project-20261208-11';
-import {createViewer} from './viewer.mjs?v=project-20261208-11';
+import {paints, meshFor, defaultValues} from './workbench-mesh.mjs?v=project-20261208-12';
+import {createViewer} from './viewer.mjs?v=project-20261208-12';
 
 const $ = id => document.getElementById(id);
 const $$ = query => [...document.querySelectorAll(query)];
